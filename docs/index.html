@@ -222,6 +222,14 @@ th.fsort{cursor:pointer;user-select:none} th.fsort.on{color:var(--accent)}
 /* builder exclude */
 .cx{position:absolute;bottom:4px;left:4px;width:22px;height:22px;border-radius:50%;border:1px solid #ddd;background:#fff;color:#c0262d;font-weight:800;cursor:pointer;font-size:11px;line-height:1}
 .cx:hover{background:#c0262d;color:#fff}
+.cpin{position:absolute;bottom:4px;right:4px;width:22px;height:22px;border-radius:50%;border:1px solid #ddd;background:#fff;cursor:pointer;font-size:11px;line-height:1;padding:0;filter:grayscale(1);opacity:.7}
+.cpin.on{filter:none;opacity:1;border-color:#e8a317;background:#fff6dc}
+.frc{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.frc .sbox{position:relative;min-width:200px;flex:1 1 200px;max-width:320px}
+.frc .sbox input{width:100%}
+.fchip{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:14px;background:#fff6dc;color:#7a5200;border:1px solid #e8a317;font-size:13px}
+.fchip button{border:0;background:none;cursor:pointer;color:#7a5200;font-weight:800;padding:0 2px}
+.fwarn{color:#c0262d;font-weight:600}
 .exl{font-size:13px;color:var(--muted);display:inline-flex;gap:8px;align-items:center}
 .btn.sm{padding:4px 10px;font-size:12.5px}
 /* bench */
@@ -949,7 +957,7 @@ function courtCard(x, isCap){
   const ph = p.img ? `<div class="cph" style="background-image:url('${esc(p.img)}')"></div>`
                    : `<div class="cph ini">${esc(initials(p))}</div>`;
   return `<div class="ccard pl" data-id="${p.id}">
-      <button class="cx" data-ex="${p.id}" title="בלי השחקן הזה – מה מומלץ במקומו">✕</button>
+      <button class="cx" data-ex="${p.id}" title="בלי השחקן הזה – מה מומלץ במקומו">✕</button><button class="cpin ${BUILD.forced.has(p.id)?'on':''}" data-pin="${p.id}" title="${BUILD.forced.has(p.id)?'לשחרר את השחקן':'להשאיר את השחקן בחמישייה בכל מקרה'}">📌</button>
       <span class="cfp">${f(x.fp,1)}</span>${isCap?'<span class="ccap" title="קפטן – ניקוד כפול">C</span>':''}
       ${ph}
       <div class="cname">${esc(nm)}</div>
@@ -989,7 +997,7 @@ function courtView(r){
 }
 
 // ---------- F. Ideal five (sport5 rules: 5 starters, 1-3 G / 1-3 F / 1-2 C, max 2 per club, captain x2) ----------
-const BUILD = {budget:null, model:1, injured:true, excluded:new Set(), nx:false, src:'fc'};   // src: 'fc' forecast | 'h2h' history vs the opponent   // model index 1 = Model 2
+const BUILD = {budget:null, model:1, injured:true, excluded:new Set(), forced:new Set(), nx:false, src:'fc'};   // src: 'fc' forecast | 'h2h' history vs the opponent   // model index 1 = Model 2
 const POS3 = ['Guard','Forward','Center'];
 const LIM = {Guard:[1,3], Forward:[1,3], Center:[1,2]};
 // the shown round: BUILD.nx = false -> the round being played / next; true -> the round after it
@@ -1004,7 +1012,8 @@ const h2hOn = () => BUILD.src==='h2h' && !BUILD.nx;
 function buildPool(){
   if(h2hOn()) return P.filter(p=>p.h2h && p.h2h.n>=H2H_MIN && p.price!=null && p.s5pos && POS3.includes(p.s5pos) && !(BUILD.injured && (p.injured || p.out3)) && !BUILD.excluded.has(p.id))
           .map(p=>({p, fp:p.h2h.avg.fp, price:p.price, pos:p.s5pos, team:p.team, hn:p.h2h.n, fc:p.ranked?p.m[1].pir:null}));
-  return P.filter(p=>(BUILD.nx?rankedN(p):p.ranked) && p.price!=null && p.s5pos && POS3.includes(p.s5pos) && !(BUILD.injured && (p.injured || bOut3(p))) && !BUILD.excluded.has(p.id))
+  return P.filter(p=>p.price!=null && p.s5pos && POS3.includes(p.s5pos) && (BUILD.nx?rankedN(p):p.ranked) && (BUILD.forced.has(p.id) ||
+                     (!(BUILD.injured && (p.injured || bOut3(p))) && !BUILD.excluded.has(p.id))))
           .map(bItem).filter(x=>x.fp!=null);
 }
 // keep a player only if fewer than 3 same-position players are both cheaper-or-equal and better
@@ -1012,10 +1021,26 @@ function buildPool(){
 function prune(pool, budget){
   return pool.filter(x=>x.price<=budget && pool.filter(y=>y!==x && y.pos===x.pos && y.price<=x.price && y.fp>=x.fp && (y.price<x.price||y.fp>x.fp)).length<3);
 }
+// "must include" list: chips + a search box (wired by wireForced)
+function forcedBox(id, ids, label, nameOf){
+  return `<div class="frc" style="margin-top:8px"><span>${label}</span>
+    ${[...ids].map(x=>`<span class="fchip">📌 ${esc(nameOf(x))}<button data-unf="${x}" title="להסיר">×</button></span>`).join('')}
+    <div class="sbox" id="${id}"></div></div>`;
+}
+function wireForced(root, id, set, onChange, ph='הוסף שחקן שחייב להיות בפנים…', toId=p=>p.id){
+  const c = root.querySelector('#'+id); if(!c) return;
+  makeSearch(c, ph, p=>{ set.add(toId(p)); onChange(); }, ()=>new Set([...P].filter(p=>set.has(toId(p))).map(p=>p.id)));
+  root.querySelectorAll('[data-unf]').forEach(b=>{ if(c.parentElement.contains(b)) b.onclick=()=>{ const v=b.dataset.unf; set.delete(isNaN(+v)?v:+v); onChange(); }; });
+}
 function solveFive(budget){
-  const c = prune(buildPool(), budget).sort((a,b)=>b.fp-a.fp);
+  const pool = buildPool(), fx = pool.filter(x=>BUILD.forced.has(x.p.id));
+  const c = prune(pool.filter(x=>!BUILD.forced.has(x.p.id)), budget).sort((a,b)=>b.fp-a.fp);
   let best = null, bestVal = -Infinity;
   const cnt = {Guard:0, Forward:0, Center:0}, team = {}, pick = [];
+  // players the user forced in: placed first; the search fills the other slots
+  let c0 = 0, s0 = 0, cap0 = 0;
+  for(const x of fx){ cnt[x.pos]++; team[x.team]=(team[x.team]||0)+1; pick.push(x); c0+=x.price; s0+=x.fp; cap0=Math.max(cap0,x.fp); }
+  if(fx.length>5 || POS3.some(q=>cnt[q]>LIM[q][1]) || Object.values(team).some(n=>n>2) || c0>budget) return null;
   function feasibleEnd(){ return POS3.every(q=>cnt[q]>=LIM[q][0]); }
   function rec(i, cost, sum, cap){
     if(pick.length===5){ if(feasibleEnd()){ const v=sum+cap; if(v>bestVal){bestVal=v; best=[...pick];} } return; }
@@ -1034,7 +1059,7 @@ function solveFive(budget){
       pick.pop(); team[x.team]--; cnt[x.pos]--;
     }
   }
-  rec(0,0,0,0);
+  rec(0,c0,s0,cap0);
   return best ? {five:best, total:bestVal} : null;
 }
 function renderBuilder(){
@@ -1054,7 +1079,7 @@ function renderBuilder(){
     ${!BUILD.nx && P.some(p=>p.h2h)?`<div class="seg" id="bSrc" style="margin:6px 0 8px"><button data-src="fc" class="${BUILD.src==='fc'?'on':''}">לפי התחזית</button><button data-src="h2h" class="${BUILD.src==='h2h'?'on':''}">לפי היסטוריה מול היריבה</button></div>`:''}
     ${h2hOn()?`<div class="hint">רק שחקנים עם ${H2H_MIN}+ משחקים מול היריבה של המחזור ב-5 העונות האחרונות · הערך = ממוצע הפנטזי שלהם באותם משחקים</div>`:''}
     ${roundStarted()?`<div class="seg" id="bRound" style="margin:6px 0 8px"><button data-nx="0" class="${BUILD.nx?'':'on'}">מחזור ${M.next_round} (נוכחי · לייב)</button><button data-nx="1" class="${BUILD.nx?'on':''}">מחזור ${NR()} (הבא)</button></div>`:''}
-    <div class="hint">הקפטן המומלץ מסומן C · ✕ = בלי השחקן · H/A = בית/חוץ${BUILD.nx?` · התחזית למחזור ${NR()} ${NEXT.data?`עודכנה ${dayFmt.format(new Date(NEXT.data.generated_utc))} ${timeFmt.format(new Date(NEXT.data.generated_utc))}, כולל משחקי מחזור ${M.next_round} ששוחקו`:`מחושבת מהנתונים שלפני מחזור ${M.next_round}; מתעדכנת כל בוקר אחרי יום משחקים`}`:roundStarted()?' · ✓/LIVE = ניקוד בפועל, פער = בפועל פחות הצפי':''}</div>
+    <div class="hint">הקפטן המומלץ מסומן C · ✕ = בלי השחקן · 📌 = חייב להיות בחמישייה · H/A = בית/חוץ${BUILD.nx?` · התחזית למחזור ${NR()} ${NEXT.data?`עודכנה ${dayFmt.format(new Date(NEXT.data.generated_utc))} ${timeFmt.format(new Date(NEXT.data.generated_utc))}, כולל משחקי מחזור ${M.next_round} ששוחקו`:`מחושבת מהנתונים שלפני מחזור ${M.next_round}; מתעדכנת כל בוקר אחרי יום משחקים`}`:roundStarted()?' · ✓/LIVE = ניקוד בפועל, פער = בפועל פחות הצפי':''}</div>
     <div class="bctl">
       <label>תקציב לחמישייה: <b>${f(BUILD.budget,0)}M</b>
         <input type="range" id="bBudget" min="25" max="85" step="1" value="${BUILD.budget}"></label>
@@ -1062,7 +1087,11 @@ function renderBuilder(){
       <label class="chk"><input type="checkbox" id="bInj" ${BUILD.injured?'checked':''}> בלי פצועים/חסרים ומי שלא שיחק ב-3 האחרונים</label>
       ${BUILD.excluded.size?`<span class="exl">הוצאו: ${[...BUILD.excluded].map(id=>esc(byId.get(id).he||byId.get(id).name)).join(', ')}
         <button class="btn ghost sm" id="bReset">↺ אפס</button></span>`:''}
-    </div></div>
+    </div>
+    ${forcedBox('bForce', BUILD.forced, 'חייבים להיות בחמישייה:', id=>byId.get(id).he||byId.get(id).name)}
+    ${(()=>{ const un=[...BUILD.forced].filter(id=>{ const p=byId.get(id); return !(BUILD.nx?rankedN(p):p.ranked); });
+      return un.length?`<div class="fwarn" style="margin-top:6px">אין צפי ל${un.map(id=>esc(byId.get(id).he||byId.get(id).name)).join(', ')} במחזור הזה, ולכן ${un.length>1?'הם לא נכנסו':'הוא לא נכנס'}</div>`:''; })()}
+    ${!r && BUILD.forced.size?'<div class="fwarn" style="margin-top:6px">אין חמישייה חוקית עם השחקנים שנבחרו: בדוק תקציב, עד 2 מאותה קבוצה ומגבלות העמדות (1–3 גארדים, 1–3 פורוורדים, 1–2 סנטרים)</div>':''}</div>
     <div class="card" style="margin-top:16px">${body}</div>`;
   const v = $('#builderView');
   const slider = $('#bBudget');
@@ -1071,7 +1100,9 @@ function renderBuilder(){
   $('#bInj').onchange = e=>{ BUILD.injured = e.target.checked; renderBuilder(); renderSquad(); };
   v.querySelectorAll('#bRound button').forEach(b=>b.onclick=()=>{ BUILD.nx = b.dataset.nx==='1'; renderBuilder(); renderSquad(); });
   v.querySelectorAll('#bSrc button').forEach(b=>b.onclick=()=>{ BUILD.src = b.dataset.src; renderBuilder(); });
-  v.querySelectorAll('[data-ex]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); BUILD.excluded.add(+b.dataset.ex); renderBuilder(); });
+  v.querySelectorAll('[data-ex]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); BUILD.excluded.add(+b.dataset.ex); BUILD.forced.delete(+b.dataset.ex); renderBuilder(); });
+  v.querySelectorAll('[data-pin]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); const id=+b.dataset.pin; BUILD.forced.has(id)?BUILD.forced.delete(id):BUILD.forced.add(id); renderBuilder(); });
+  wireForced(v, 'bForce', BUILD.forced, ()=>{ BUILD.forced.forEach(id=>BUILD.excluded.delete(id)); renderBuilder(); });
   const rs = $('#bReset'); if(rs) rs.onclick = ()=>{ BUILD.excluded.clear(); renderBuilder(); };
   v.querySelectorAll('.pl').forEach(el=>el.onclick=()=>openPlayer(+el.dataset.id));
 }
@@ -1085,8 +1116,12 @@ function solveSquad(pool, opts){
   pool = pool.filter(x=>!opts.noSquad.has(x.p.id) && x.price<=opts.budget);
   // a player is useful only if fewer than 4 same-position players (a position can fill 4 slots) are cheaper-or-equal AND better
   const dom = x => pool.filter(y=>y!==x && y.pos===x.pos && y.price<=x.price && y.fp>=x.fp && (y.price<x.price||y.fp>x.fp)).length;
-  const c = pool.filter(x=>dom(x)<4).sort((a,b)=>b.fp-a.fp);
+  const inS = opts.inStart || new Set(), inQ = opts.inSquad || new Set(), must = x => inS.has(x.p.id) || inQ.has(x.p.id);
+  const c = pool.filter(x=>must(x) || dom(x)<4).sort((a,b)=>b.fp-a.fp);
   const n = c.length;
+  // forced players: the next one at or after index i must be taken before the search moves past it
+  const nextMust = new Array(n+1).fill(n); for(let i=n-1;i>=0;i--) nextMust[i] = must(c[i]) ? i : nextMust[i+1];
+  const nMust = c.filter(must).length; if([...inS,...inQ].some(id=>!c.some(x=>x.p.id===id))) return null;
   // suffix best fp per position (for the bench bound)
   const suf = {}; for(const q of POSL){ suf[q]=new Array(n+1).fill(0); for(let i=n-1;i>=0;i--) suf[q][i]=Math.max(suf[q][i+1], c[i].pos===q?c[i].fp:0); }
   const minP = {}; for(const q of POSL) minP[q] = Math.min(...c.filter(x=>x.pos===q).map(x=>x.price));
@@ -1097,6 +1132,7 @@ function solveSquad(pool, opts){
     nodes++;
     const nS = starters.length, benchLeft = POSL.filter(q=>!bench[q]);
     if(nS===5 && !benchLeft.length){
+      if(nextMust[i] < n) return;   // a forced player was left out
       const v = valS + cap + valB/2;
       if(v>bestVal){ bestVal=v; best={starters:[...starters], bench:{...bench}, total:v, cost}; }
       return;
@@ -1112,7 +1148,7 @@ function solveSquad(pool, opts){
     for(let j=i,t=0; j<n && t<5-nS; j++,t++){ ub += c[j].fp; if(t===0) mx = Math.max(mx, c[j].fp); }
     for(const q of benchLeft) ub += suf[q][i]/2;
     if(ub + mx <= bestVal + 1e-9) return;
-    for(let j=i; j<n; j++){
+    for(let j=i; j<=Math.min(n-1, nextMust[i]); j++){
       const x = c[j];
       if(cost+x.price>opts.budget || (team[x.team]||0)>=2) continue;
       team[x.team]=(team[x.team]||0)+1;
@@ -1121,7 +1157,7 @@ function solveSquad(pool, opts){
         rec(j+1, cost+x.price, valS+x.fp, Math.max(cap,x.fp), valB);
         starters.pop(); st[x.pos]--;
       }
-      if(!bench[x.pos]){
+      if(!bench[x.pos] && !inS.has(x.p.id)){
         bench[x.pos]=x;
         rec(j+1, cost+x.price, valS, cap, valB+x.fp);
         bench[x.pos]=null;
@@ -1244,13 +1280,13 @@ function benchRow(title, benchHtml, coachHtml){
 }
 
 // ---------- G. Full squad: five + bench + coach ----------
-const SQUAD = {noStart:new Set(), noSquad:new Set(), noCoach:new Set(), coach:'auto'};
+const SQUAD = {noStart:new Set(), noSquad:new Set(), noCoach:new Set(), coach:'auto', inStart:new Set(), inSquad:new Set()};   // in*: forced by the user
 // best squad + coach within 100M: try coaches (best projection first) and skip those that cannot win
 function solveWithCoach(pool){
   const cs = (D.coaches||[]).filter(c=>c.fut && !SQUAD.noCoach.has(c.s5id) && !(BUILD.injured && c.injured));
   const list = SQUAD.coach==='auto' ? cs : cs.filter(c=>String(c.s5id)===String(SQUAD.coach));
   if(!list.length) return null;
-  const base = {noStart:SQUAD.noStart, noSquad:SQUAD.noSquad};
+  const base = {noStart:SQUAD.noStart, noSquad:SQUAD.noSquad, inStart:SQUAD.inStart, inSquad:SQUAD.inSquad};
   const cheapest = Math.min(...list.map(c=>c.price));
   const top = solveSquad(pool, {...base, budget:100-cheapest});      // upper bound for the players part
   let best = null;
@@ -1262,14 +1298,14 @@ function solveWithCoach(pool){
   return best;
 }
 function squadPool(){
-  return P.filter(p=>(BUILD.nx?rankedN(p):p.ranked) && p.price!=null && POS3.includes(p.s5pos) && !(BUILD.injured && (p.injured || bOut3(p))))
+  return P.filter(p=>(BUILD.nx?rankedN(p):p.ranked) && p.price!=null && POS3.includes(p.s5pos) && (SQUAD.inStart.has(p.id) || SQUAD.inSquad.has(p.id) || !(BUILD.injured && (p.injured || bOut3(p)))))
           .map(bItem).filter(x=>x.fp!=null);
 }
 function benchCard(x, posHe){
   const p = x.p, nm = p.he || p.name;
   const ph = p.img ? `<div class="cph" style="background-image:url('${esc(p.img)}')"></div>` : `<div class="cph ini">${esc(initials(p))}</div>`;
   return `<div class="ccard bcard pl" data-id="${p.id}">
-      <button class="cx" data-xb="${p.id}" title="להוציא מהסגל לגמרי">✕</button>
+      <button class="cx" data-xb="${p.id}" title="להוציא מהסגל לגמרי">✕</button><button class="cpin ${SQUAD.inSquad.has(p.id)?'on':''}" data-pq="${p.id}" title="${SQUAD.inSquad.has(p.id)?'לשחרר':'להשאיר בסגל בכל מקרה'}">📌</button>
       <span class="cfp">${f(x.fp,1)}</span><span class="chalf" title="שחקן ספסל מקבל 50%">½ = ${f(x.fp/2,1)}</span>
       ${ph}<div class="cname">${esc(nm)}</div>
       <div class="cvs">${x.ot!=null?x.ot:oppShort(p)}</div><div class="cmeta">${posHe} · ${f(x.price,0)}M</div>${liveFoot(x)}</div>`;
@@ -1288,7 +1324,8 @@ function renderSquad(){
   if(r){
     const cap = r.starters.reduce((a,b)=>b.fp>a.fp?b:a);
     const row = pos => r.starters.filter(x=>x.pos===pos).sort((a,b)=>b.fp-a.fp)
-      .map(x=>courtCard(x, x===cap).replace('data-ex=', 'data-xs=').replace('בלי השחקן הזה – מה מומלץ במקומו','לא בחמישייה (עדיין יכול להיות בספסל)')).join('');
+      .map(x=>courtCard(x, x===cap).replace('data-ex=', 'data-xs=').replace('בלי השחקן הזה – מה מומלץ במקומו','לא בחמישייה (עדיין יכול להיות בספסל)')
+        .replace(/class="cpin[^"]*" data-pin="(\d+)" title="[^"]*"/, (m,id)=>`class="cpin ${SQUAD.inStart.has(+id)?'on':''}" data-ps="${id}" title="${SQUAD.inStart.has(+id)?'לשחרר':'להשאיר בחמישייה בכל מקרה'}"`)).join('');
     const sFp = r.starters.reduce((s,x)=>s+x.fp,0), bFp = POS3.reduce((s,q)=>s+r.bench[q].fp,0);
     body = `<div class="court">
         <svg class="lines" viewBox="0 0 100 140" preserveAspectRatio="none" aria-hidden="true">
@@ -1320,12 +1357,20 @@ function renderSquad(){
           ${[...(D.coaches||[])].filter(c=>c.fut).sort((a,b)=>bCoachFp(b)-bCoachFp(a)).map(c=>`<option value="${c.s5id}" ${String(SQUAD.coach)===String(c.s5id)?'selected':''}>${esc(c.he||c.raw)} · ${f(c.price,0)}M · צפי ${f(bCoachFp(c),1)}</option>`).join('')}</select></label>
         <span class="note">תקציב 100M לכל הסגל כולל המאמן</span>
         ${excl.length?`<span class="exl">הוצאו: ${excl.join(', ')} <button class="btn ghost sm" id="sqReset">↺ אפס</button></span>`:''}
-      </div></div>
+      </div>
+      ${forcedBox('sqForce', new Set([...SQUAD.inStart, ...SQUAD.inSquad]), 'חייבים להיות בסגל:', id=>(byId.get(id).he||byId.get(id).name)+(SQUAD.inStart.has(id)?' (חמישייה)':''))}
+      <div class="note" style="margin-top:4px">📌 על שחקן בחמישייה = נשאר בחמישייה · 📌 על שחקן ספסל או הוספה בחיפוש = בסגל (בחמישייה או בספסל, מה שמשתלם) · מאמן קבוע בוחרים ברשימה למעלה</div>
+      ${!r && (SQUAD.inStart.size||SQUAD.inSquad.size)?'<div class="fwarn" style="margin-top:6px">אין סגל חוקי עם השחקנים שנבחרו: בדוק תקציב 100M, עד 2 מאותה קבוצה (כולל המאמן) ומגבלות העמדות</div>':''}</div>
     <div class="card" style="margin-top:16px">${body}</div>`;
   $('#sqCoach', box).onchange = e=>{ SQUAD.coach = e.target.value; renderSquad(); };
   box.querySelectorAll('[data-xc]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); SQUAD.noCoach.add(+b.dataset.xc); if(String(SQUAD.coach)===b.dataset.xc) SQUAD.coach='auto'; renderSquad(); });
-  box.querySelectorAll('[data-xs]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); SQUAD.noStart.add(+b.dataset.xs); renderSquad(); });
-  box.querySelectorAll('[data-xb]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); SQUAD.noSquad.add(+b.dataset.xb); SQUAD.noStart.delete(+b.dataset.xb); renderSquad(); });
+  box.querySelectorAll('[data-xs]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); SQUAD.noStart.add(+b.dataset.xs); SQUAD.inStart.delete(+b.dataset.xs); renderSquad(); });
+  box.querySelectorAll('[data-xb]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); SQUAD.noSquad.add(+b.dataset.xb); SQUAD.noStart.delete(+b.dataset.xb); SQUAD.inSquad.delete(+b.dataset.xb); SQUAD.inStart.delete(+b.dataset.xb); renderSquad(); });
+  const unpin = id=>{ SQUAD.noStart.delete(id); SQUAD.noSquad.delete(id); };
+  box.querySelectorAll('[data-ps]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); const id=+b.dataset.ps; if(SQUAD.inStart.has(id)) SQUAD.inStart.delete(id); else { SQUAD.inStart.add(id); SQUAD.inSquad.delete(id); unpin(id); } renderSquad(); });
+  box.querySelectorAll('[data-pq]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); const id=+b.dataset.pq; if(SQUAD.inSquad.has(id)) SQUAD.inSquad.delete(id); else { SQUAD.inSquad.add(id); unpin(id); } renderSquad(); });
+  wireForced(box, 'sqForce', SQUAD.inSquad, ()=>{ SQUAD.inSquad.forEach(unpin); renderSquad(); });
+  box.querySelectorAll('.frc [data-unf]').forEach(b=>b.onclick=()=>{ const id=+b.dataset.unf; SQUAD.inSquad.delete(id); SQUAD.inStart.delete(id); renderSquad(); });
   const rs = $('#sqReset', box); if(rs) rs.onclick = ()=>{ SQUAD.noStart.clear(); SQUAD.noSquad.clear(); SQUAD.noCoach.clear(); renderSquad(); };
   box.querySelectorAll('.pl').forEach(el=>el.onclick=()=>openPlayer(+el.dataset.id));
   loadCoachPhotos(box);
@@ -1336,7 +1381,7 @@ const WORKER = 'https://el-fantasy.aviv-tzafrir.workers.dev';
 const S5POS = {1:'Guard', 2:'Forward', 3:'Center', 4:'Coach'};
 const byS5 = new Map(P.filter(p=>p.s5id!=null).map(p=>[p.s5id,p]));
 const FUT = (M.fut_rounds||[]), FUT0 = FUT;
-const MT = {data:null, loading:false, err:null, rec:null, H:1, q:'', sel:0, thrSort:'risk', coachMode:'auto'};
+const MT = {data:null, loading:false, err:null, rec:null, H:1, q:'', sel:0, thrSort:'risk', coachMode:'auto', must:new Set()};   // must: s5ids forced into the plans
 // ownership (own.json, refreshed every 6 hours)
 const OWN = {size:null, own:{}, updated:null, base:null};
 const ownPct = p => (p && p.s5id!=null && OWN.size && OWN.own[p.s5id]!=null) ? 100*OWN.own[p.s5id]/OWN.size : null;
@@ -1452,6 +1497,7 @@ function coachItem(c, H, off=0, sh=0){
 // A plan's cost follows the fantasy site: kept players added in this window + new players not taken out earlier.
 function recommend(sq, coach, bank, H, mode='auto', ctx={}){
   const limit = ctx.limit ?? 3, free = ctx.free || new Set(), bo = ctx.boost || null, off = ctx.off || 0, sh = ctx.sh || 0;
+  const must = ctx.must || new Set();   // s5ids the user wants in the squad: kept if already there, bought otherwise
   const fpsH = (p, inj) => fpsOf(p, inj, H+sh, off).slice(sh);
   // the removed list also holds players dropped in earlier rounds, so a return is treated as free
   // only as an undo: at most as many as the transfers already made in this window
@@ -1471,6 +1517,8 @@ function recommend(sq, coach, bank, H, mode='auto', ctx={}){
     if(forced){ money0 = bank + (cur?cur.price:0) - forced.price; baseCoach = forced; }
   }
   const coachSwappable = mode==='auto';
+  const mustIn = P.filter(p=>must.has(p.s5id) && !inSquad.has(p.s5id) && p.price!=null && POS3.includes(p.s5pos))
+                  .map(p=>{ const fps=fpsH(p,p.injured); return {s5id:p.s5id, p, name:p.he||p.name, price:p.price, pos:p.s5pos, team:p.team, fps, tot:fps.reduce((a,b)=>a+b,0)}; });
   const val = (players, c) => { const v = squadValue(players, H, bo); return v==null ? null : v + (c?c.tot:0); };
   const baseV = val(sq, cur);
   const top = [];
@@ -1479,7 +1527,8 @@ function recommend(sq, coach, bank, H, mode='auto', ctx={}){
   const extraB = bo && (bo.tc||bo.dc) ? 1 : 0;
   const maxCap = arr => { let m=0; for(let h=0;h<H;h++){ let b=0; for(const x of arr) if(x.fps[h]>b) b=x.fps[h]; m+=b*(h===0?1+extraB:1); } return m; };
   const made = costOf(sq, cur, []);
-  if(!forced){ if(baseV!=null) push({k:made, v:baseV, outs:[], ins:[], left:bank, squad:sq, coach:cur, base:true}); }
+  if(mustIn.length){}   // the squad as it is (and a coach-only change) cannot hold a player who is not in it
+  else if(!forced){ if(baseV!=null) push({k:made, v:baseV, outs:[], ins:[], left:bank, squad:sq, coach:cur, base:true}); }
   else if(money0 >= 0 && costOf(sq, null, [forced]) <= limit){
     const club = {}; [...sq, baseCoach].forEach(x=>club[x.team]=(club[x.team]||0)+1);
     if(Object.values(club).every(n=>n<=2)){ const v = val(sq, baseCoach); if(v!=null) push({k:costOf(sq, null, [forced]), v, outs:extraOut, ins:extraIn, left:money0, squad:sq, coach:baseCoach}); }
@@ -1491,6 +1540,7 @@ function recommend(sq, coach, bank, H, mode='auto', ctx={}){
   const kMax = Math.min(4, items.length, Math.max(0, limit - made) + pendN);
   for(let k=1;k<=kMax;k++){
     for(const outs of combos(items,k)){
+      if(outs.some(x=>must.has(x.s5id))) continue;   // a player the user keeps is never sold
       const coachOut = outs.some(x=>x.isCoach);
       const keep = sq.filter(x=>!outs.includes(x));
       const keepCoach = coachOut ? null : baseCoach;
@@ -1500,14 +1550,16 @@ function recommend(sq, coach, bank, H, mode='auto', ctx={}){
       const nPl = k - (coachOut?1:0);
       // an incoming player may be of another position, as long as the squad still has a legal lineup (checked below)
       const cand = [];
-      for(const q of POS3) cand.push(...pool.filter(x=>x.pos===q && x.price<=money && (club[x.team]||0)<2).sort((a,b)=>b.tot-a.tot).slice(0,8));
+      if(mustIn.length > nPl) continue;
+      for(const q of POS3) cand.push(...pool.filter(x=>!must.has(x.s5id) && x.pos===q && x.price<=money && (club[x.team]||0)<2).sort((a,b)=>b.tot-a.tot).slice(0,8));
       const coachCand = coachOut ? coachPool.filter(c=>c.price<=money && (club[c.team]||0)<2).sort((a,b)=>b.tot-a.tot).slice(0,6) : [null];
       const keepTot = keep.reduce((s,x)=>s+x.tot,0);
       for(const nc of coachCand){
         const cc0 = {...club}; if(nc) cc0[nc.team]=(cc0[nc.team]||0)+1;
         const m2 = money - (nc?nc.price:0); if(m2 < 0) continue;
         const coachV = (nc || keepCoach) ? (nc || keepCoach).tot : 0;
-        for(const ins of combos(cand.filter(x=>x.price<=m2), nPl)){
+        for(const ins0 of combos(cand.filter(x=>x.price<=m2), nPl - mustIn.length)){
+          const ins = [...mustIn, ...ins0];
           const tk = costOf(keep, nc?null:keepCoach, nc?[...ins, nc]:(forced?[...ins, forced]:ins));
           if(tk > limit) continue;
           let cost=0; for(const x of ins) cost+=x.price; if(cost>m2) continue;
@@ -1572,7 +1624,7 @@ async function mtCompute(){
   await new Promise(r=>setTimeout(r,30));   // paint first; the search can take a second or two
   MT.off = dayDone() ? 1 : 0;
   MT.H = Math.min(MT.H, Math.max(1, Math.min(5, roundsFrom(MT.off).length)));
-  MT.rec = recommend(MT.sq, MT.coach, MT.bank, MT.H, MT.coachMode, {...(MT.win||{}), off:MT.off}); MT.sel = 0;
+  MT.rec = recommend(MT.sq, MT.coach, MT.bank, MT.H, MT.coachMode, {...(MT.win||{}), off:MT.off, must:MT.must}); MT.sel = 0;
   renderMyTeam();
 }
 function mtCard(x, isCap, h, cls='', foot=''){
@@ -2070,6 +2122,9 @@ function renderMyTeam(){
             <option value="keep" ${MT.coachMode==='keep'?'selected':''}>להשאיר את ${esc(MT.coach?MT.coach.name:'המאמן')}</option>
             ${[...(D.coaches||[])].filter(c=>c.fut && (!MT.coach || c.s5id!==MT.coach.s5id)).sort((a,b)=>cH(b)-cH(a)).map(c=>`<option value="${c.s5id}" ${String(MT.coachMode)===String(c.s5id)?'selected':''}>להחליף ל-${esc(c.he||c.raw)} (${f(c.price,0)}M, צפי ${cLbl} ${f(cH(c),1)})</option>`).join('')}</select></label>
           <label class="hzl">להסתכל קדימה: <select id="mtH">${hz.map(h=>`<option value="${h}" ${h===H?'selected':''}>${h===1?`מחזור ${rr(0)} בלבד`:`${h} מחזורים (${rr(0)}–${rr(h-1)})`}</option>`).join('')}</select></label></div>
+        ${forcedBox('mtForce', MT.must, 'חייבים להיות בסגל:', id=>{ const p=byS5.get(id); return p?(p.he||p.name):id; })}
+        ${MT.must.size?`<div class="note">שחקן שכבר בסגל לא יימכר; שחקן מחוץ לסגל ייקנה בכל התוכניות (עולה חילוף)</div>`:''}
+        ${MT.must.size && rec && !plans.length?'<div class="fwarn">אין תוכנית חוקית עם השחקנים שנבחרו: בדוק תקציב, מספר חילופים, עד 2 מאותה קבוצה ומגבלות העמדות</div>':''}
         ${MT.off?`<div class="roundnote">מחזור ${M.next_round} כבר בעיצומו – החילופים מחושבים לקראת מחזור ${NR()}${NEXT.data?` (תחזית מעודכנת ${dayFmt.format(new Date(NEXT.data.generated_utc))})`:''}</div>`:''}
         <div class="hint">3 התוכניות עם הכי הרבה נקודות צפויות ב${rangeTxt}. לחץ על תוכנית כדי לראות את ההרכב.${MT.win&&MT.win.open?` מספר החילופים בכל תוכנית נספר כמו באתר הפנטזי – סה"כ בחלון הנוכחי, מתוך ${MT.win.limit}${MT.win.subsOn?' (בונוס חילופים מופעל)':''}${MT.win.made?`; ${MT.win.made} כבר בוצעו, ואפשר לבטל אותם בלי עלות`:''}.`:''}${MT.win&&MT.win.boost?` הבונוסים שהפעלת למחזור ${rr(0)} נלקחים בחשבון.`:''}</div>
         ${!rec?'<div class="empty">מחשב חילופים…</div>':`<div class="note">הסגל הנוכחי בלי חילופים: <b>${f(rec.baseV,1)}</b> נקודות צפויות ב${rangeTxt}</div>
@@ -2106,6 +2161,7 @@ function renderMyTeam(){
   const hs = $('#mtH'); if(hs) hs.onchange = ()=>{ MT.H = +hs.value; mtCompute(); };
   const fg = $('#mtForget'); if(fg) fg.onclick = mtForget;
   const cs = $('#mtCoach'); if(cs) cs.onchange = ()=>{ MT.coachMode = cs.value; mtCompute(); };
+  wireForced(box, 'mtForce', MT.must, ()=>mtCompute(), 'הוסף שחקן שחייב להיות בסגל…', p=>p.s5id);
   box.querySelectorAll('.trow[data-plan]').forEach(el=>el.onclick=()=>{ MT.sel = +el.dataset.plan; renderMyTeam(); });
   box.querySelectorAll('#thrSort button').forEach(b=>b.onclick=()=>{ MT.thrSort = b.dataset.s; renderMyTeam(); });
   box.querySelectorAll('[data-uid]').forEach(b=>b.onclick=()=>mtLookup(b.dataset.nm||$('#mtName').value.trim(), b.dataset.uid));
