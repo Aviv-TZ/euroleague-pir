@@ -1359,7 +1359,7 @@ function renderSquad(){
         ${excl.length?`<span class="exl">הוצאו: ${excl.join(', ')} <button class="btn ghost sm" id="sqReset">↺ אפס</button></span>`:''}
       </div>
       ${forcedBox('sqForce', new Set([...SQUAD.inStart, ...SQUAD.inSquad]), 'חייבים להיות בסגל:', id=>(byId.get(id).he||byId.get(id).name)+(SQUAD.inStart.has(id)?' (חמישייה)':''))}
-      <div class="note" style="margin-top:4px">📌 על שחקן בחמישייה = נשאר בחמישייה · 📌 על שחקן ספסל או הוספה בחיפוש = בסגל (בחמישייה או בספסל, מה שמשתלם) · מאמן קבוע בוחרים ברשימה למעלה</div>
+      <div class="note" style="margin-top:4px">📌 בחמישייה = נשאר בה · 📌 בספסל / בחיפוש = בסגל</div>
       ${!r && (SQUAD.inStart.size||SQUAD.inSquad.size)?'<div class="fwarn" style="margin-top:6px">אין סגל חוקי עם השחקנים שנבחרו: בדוק תקציב 100M, עד 2 מאותה קבוצה (כולל המאמן) ומגבלות העמדות</div>':''}</div>
     <div class="card" style="margin-top:16px">${body}</div>`;
   $('#sqCoach', box).onchange = e=>{ SQUAD.coach = e.target.value; renderSquad(); };
