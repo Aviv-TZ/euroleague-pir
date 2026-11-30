@@ -1132,6 +1132,7 @@ function solveSquad(pool, opts){
     const nS = starters.length, benchLeft = POSL.filter(q=>!bench[q]);
     if(nS===5 && !benchLeft.length){
       if(nextMust[i] < n) return;   // a forced player was left out
+      if(POSL.some(q=>st[q]<LIMS[q][0])) return;   // the five needs at least 1 guard, 1 forward, 1 center
       const v = valS + cap + valB/2;
       if(v>bestVal){ bestVal=v; best={starters:[...starters], bench:{...bench}, total:v, cost}; }
       return;
