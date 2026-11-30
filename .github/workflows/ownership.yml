@@ -32,7 +32,7 @@ jobs:
           git config user.name  "el-bot"
           git config user.email "el-bot@users.noreply.github.com"
           publish() {
-            git add docs/own.json docs/own_base.json docs/winner/own.json docs/winner/own_base.json 2>/dev/null || git add docs/own.json docs/own_base.json
+            git add $(ls docs/own.json docs/own_base.json docs/winner/own.json docs/winner/own_base.json 2>/dev/null)   # only the files that exist
             if git diff --cached --quiet; then echo "Nothing new"; return 0; fi
             git commit -q -m "Ownership $(date -u +%Y-%m-%dT%H:%MZ)"
             for i in 1 2 3 4; do
