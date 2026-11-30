@@ -1635,26 +1635,28 @@ async function mtCompute(){
   MT.rec = recommend(MT.sq, MT.coach, MT.bank, MT.H, MT.coachMode, {...(MT.win||{}), off:MT.off, must:MT.must}); MT.sel = 0;
   renderMyTeam();
 }
-function mtCard(x, isCap, h, cls='', foot=''){
+// 📌 on a My Team card: the player must be in every recommended plan (this visit only)
+const mtPin = x => x && x.s5id!=null && !x.isCoach ? `<button class="cpin ${MT.must.has(x.s5id)?'on':''}" data-mpin="${x.s5id}" title="${MT.must.has(x.s5id)?'לשחרר':'חייב להיות בכל התוכניות'}">📌</button>` : '';
+function mtCard(x, isCap, h, cls='', foot='', pin=false){
   const p = x.p, ph = p&&p.img ? `<div class="cph" style="background-image:url('${esc(p.img)}')"></div>` : `<div class="cph ini">${esc((x.name||'?').slice(0,2))}</div>`;
   const out = x.injured||(p&&(p.injured||p.out3));
   return `<div class="ccard ${cls} ${p?'pl':''}" ${p?`data-id="${p.id}"`:''}>
     <span class="cfp">${f(x.fps?x.fps[h]:0,1)}</span>${isCap?'<span class="ccap">C</span>':''}${ph}
     <div class="cname">${esc(x.name)}</div>
-    ${x.ot?`<div class="cvs">${x.ot}</div>`:''}<div class="cmeta">${f(x.price,0)}M${p&&ownTxt(p)?' · '+ownTxt(p)+' אחזקה':''}${out?' · <b style="color:#c0262d">פצוע/לא משחק</b>':''}</div>${foot}</div>`;
+    ${x.ot?`<div class="cvs">${x.ot}</div>`:''}<div class="cmeta">${f(x.price,0)}M${p&&ownTxt(p)?' · '+ownTxt(p)+' אחזקה':''}${out?' · <b style="color:#c0262d">פצוע/לא משחק</b>':''}</div>${foot}${pin?mtPin(x):''}</div>`;
 }
 function mtCourt(sq, coach){
   sq = sq.map(x=>({...x, ot: MT.off ? oppTxt(oppNR(x.team)) : (x.p ? oppShort(x.p) : '')}));
   const bo = MT.win && MT.win.boost, lu = lineupAt(sq, 0, bo); if(!lu) return '';
   const ci = coach ? coachItem(coach, 1, MT.off||0) : null;
-  const vcT = x => x===lu.vc ? mtCard(x,false,0).replace('<span class="cfp">','<span class="ccap vc">VC</span><span class="cfp">') : mtCard(x, x===lu.cap, 0);
+  const vcT = x => x===lu.vc ? mtCard(x,false,0,'','',true).replace('<span class="cfp">','<span class="ccap vc">VC</span><span class="cfp">') : mtCard(x, x===lu.cap, 0, '', '', true);
   const row = pos => lu.starters.filter(x=>x.pos===pos).sort((a,b)=>b.fps[0]-a.fps[0]).map(vcT).join('');
   return `<div class="court"><svg class="lines" viewBox="0 0 100 140" preserveAspectRatio="none" aria-hidden="true">
       <rect x="3" y="2" width="94" height="136" fill="none"/><rect x="34" y="2" width="32" height="30" fill="none"/>
       <path d="M34 32 A16 10 0 0 0 66 32" fill="none"/><line x1="3" y1="70" x2="97" y2="70"/>
       <circle cx="50" cy="70" r="11" fill="none"/><path d="M10 138 L10 120 A40 32 0 0 1 90 120 L90 138" fill="none"/></svg>
       <div class="crow">${row('Center')}</div><div class="crow">${row('Forward')}</div><div class="crow">${row('Guard')}</div></div>
-    ${benchRow(`ספסל · ${bo&&bo.bench?'100% (בונוס)':'50%'} · מחזור ${roundsFrom(MT.off||0)[0]??''}`, lu.bench.map(x=>mtCard(x,false,0,'bcard')).join(''), ci?coachCard(MT.off ? {...ci.c, ...(oppNR(ci.c.team)||{opp:null})} : ci.c, ci.fps[0], '', '', !!MT.off):'')}`;
+    ${benchRow(`ספסל · ${bo&&bo.bench?'100% (בונוס)':'50%'} · מחזור ${roundsFrom(MT.off||0)[0]??''}`, lu.bench.map(x=>mtCard(x,false,0,'bcard','',true)).join(''), ci?coachCard(MT.off ? {...ci.c, ...(oppNR(ci.c.team)||{opp:null})} : ci.c, ci.fps[0], '', '', !!MT.off):'')}`;
 }
 // High-ownership players the team does not have, ranked by ownership x projected points (they hurt you if they score)
 function threats(sq, H){
@@ -1702,7 +1704,7 @@ function siteSquad(){
   const st = SQ.filter(x=>!x.reserve), bn = SQ.filter(x=>x.reserve);
   const tag = x => (x.s5id===MT.capId ? '<span class="ccap">C</span>' : x.s5id===MT.vcId ? '<span class="ccap vc">VC</span>' : '') + (x.pend ? '<span class="cnew">חדש</span>' : '');
   const foot = x => { const a = x.p ? getActual(x.p) : null; return a ? gapFoot(a.pir, a.status!=='final', x.fps[0]) : ''; };
-  const card = (x, cls='') => mtCard(x, false, 0, cls, foot(x)).replace('<span class="cfp">', tag(x)+'<span class="cfp">');
+  const card = (x, cls='') => mtCard(x, false, 0, cls, foot(x), true).replace('<span class="cfp">', tag(x)+'<span class="cfp">');
   const bo = (MT.win && MT.win.boost) || {};
   const row = pos => st.filter(x=>x.pos===pos).map(x=>card(x)).join('');
   const ci = MT.coach ? coachItem(MT.coach, 1) : null;
@@ -1910,7 +1912,8 @@ function simRecommend(cur, RO, C){
   const W = MT.win || {}, H = Math.max(1, Math.min(SIM.H, RO.length - cur.h)), first = cur.h===0 && W.open;
   const sq = cur.sq0.map(x=>({...x, pend: first ? !!x.pend : false}));
   const co = cur.coach0 ? {s5id:cur.coach0.s5id, price:cur.coach0.price, name:cur.coach0.name, team:cur.coach0.team, pend: first ? !!cur.coach0.pend : false} : null;
-  return recommend(sq, co, cur.bank0, H, 'auto', {limit:simLimitFull(cur.r, cur.h, C), free: first ? W.free : new Set(), boost:cur.bo, off:MT.off||0, sh:cur.h});
+  const must = new Set(((simLoad().must||{})[cur.r])||[]);
+  return recommend(sq, co, cur.bank0, H, 'auto', {limit:simLimitFull(cur.r, cur.h, C), free: first ? W.free : new Set(), boost:cur.bo, off:MT.off||0, sh:cur.h, must});
 }
 function simCard(x, h, isCap, isVc, ot){
   const y = {...x, ot};
@@ -1942,7 +1945,7 @@ function simRender(){
   const co = cur.coach ? coachCard({...cur.coach.c, price:cur.coach.price, ...(oppAt(cur.coach.team, cur.r)||{opp:null})}, cur.coach.fps[h], '', '', true).replace('<div class="ccard coachcard">', `<div class="ccard coachcard" data-sim="${cur.coach.s5id}">`) : '';
   // suggested plans for this round (from the squad as it starts the round), computed after the first paint and kept until something changes
   const left = RO.length - h, Hs = Math.max(1, Math.min(SIM.H, left));
-  const rkey = JSON.stringify([cur.r, Hs, cur.sq0.map(x=>x.s5id), cur.coach0&&cur.coach0.s5id, cur.bank0, cur.bo, cur.limit, MT.off||0]);
+  const rkey = JSON.stringify([cur.r, Hs, cur.sq0.map(x=>x.s5id), cur.coach0&&cur.coach0.s5id, cur.bank0, cur.bo, cur.limit, MT.off||0, (st.must||{})[cur.r]||[]]);
   if(SIM.recKey!==rkey){ SIM.rec = null; SIM.sel = 0;
     if(!SIM.busy){ SIM.busy = true; setTimeout(()=>{ try{ const rc = simRecommend(cur, RO, C), Hh = rc.H;
       // scored with your own lineup carried over, not the best one
@@ -2030,6 +2033,7 @@ function simRender(){
     <div class="phead" style="margin-top:16px"><h3>חילופים מומלצים למחזור ${cur.r}</h3>
       ${left>1?`<label class="hzl">להסתכל קדימה: <select id="simH">${Array.from({length:left},(_,i)=>i+1).map(k=>`<option value="${k}" ${k===Hs?'selected':''}>${k===1?`מחזור ${cur.r} בלבד`:`${k} מחזורים (${cur.r}–${RO[h+k-1]})`}</option>`).join('')}</select></label>`:''}</div>
     <div class="hint">3 התוכניות הטובות ביותר מהסגל כפי שהוא מתחיל את מחזור ${cur.r}${h?' (אחרי החילופים שעשית במחזורים הקודמים)':''}, עד ${simLimitFull(cur.r,h,C)} חילופים${cur.bo?' ועם הבונוס שסימנת':''}. "החל" מחליף את החילופים של מחזור ${cur.r} בתוכנית.</div>
+    ${forcedBox('simForce', new Set((st.must||{})[cur.r]||[]), `חייבים להיות בסגל במחזור ${cur.r}:`, id=>{ const p=byS5.get(id); return p?(p.he||p.name):id; })}
     ${plansHtml}
     ${(()=>{ // who hurts this squad most in this round: popular players / coaches it does not have (ownership now x projection)
       if(!OWN.size) return '';
@@ -2045,6 +2049,11 @@ function simRender(){
         <td class="num"><b>${f(x.own,0)}%</b></td><td class="num">${f(x.v,1)}</td><td class="num">${f(x.risk,1)}</td></tr>`).join('')}</tbody></table></div>`; })()}</div>`;
   // events
   box.querySelectorAll('#simTabs button').forEach(b=>b.onclick=()=>{ SIM.r = +b.dataset.sr; SIM.pick = null; simRender(); });
+  { // players that must be in this round's plans (saved with the simulator, per round)
+    const s0 = simLoad(), set = new Set(((s0.must||{})[cur.r])||[]);
+    wireForced(box, 'simForce', set, ()=>{ const s = simLoad(); s.must = {...(s.must||{}), [cur.r]:[...set]}; if(!set.size) delete s.must[cur.r]; simSave(s); simRender(); },
+               'הוסף שחקן שחייב להיות בסגל במחזור הזה…', p=>p.s5id);
+  }
   box.querySelectorAll('[data-sim]').forEach(el=>el.onclick=e=>{ e.stopPropagation(); SIM.pick = +el.dataset.sim; SIM.q=''; simRender();
     const p = $('#simBox .simpick'); if(p) p.scrollIntoView({behavior:'smooth', block:'nearest'}); });
   box.querySelectorAll('[data-delbad]').forEach(b=>b.onclick=()=>{ const [r,o,i] = b.dataset.delbad.split('|').map(Number), s = simLoad();
@@ -2174,6 +2183,7 @@ function renderMyTeam(){
   const fg = $('#mtForget'); if(fg) fg.onclick = mtForget;
   const cs = $('#mtCoach'); if(cs) cs.onchange = ()=>{ MT.coachMode = cs.value; mtCompute(); };
   wireForced(box, 'mtForce', MT.must, ()=>mtCompute(), 'הוסף שחקן שחייב להיות בסגל…', p=>p.s5id);
+  box.querySelectorAll('[data-mpin]').forEach(b=>{ if(b.closest('#simBox')) return; b.onclick=e=>{ e.stopPropagation(); const id=+b.dataset.mpin; MT.must.has(id)?MT.must.delete(id):MT.must.add(id); mtCompute(); }; });
   box.querySelectorAll('.trow[data-plan]').forEach(el=>el.onclick=()=>{ MT.sel = +el.dataset.plan; renderMyTeam(); });
   box.querySelectorAll('#thrSort button').forEach(b=>b.onclick=()=>{ MT.thrSort = b.dataset.s; renderMyTeam(); });
   box.querySelectorAll('[data-uid]').forEach(b=>b.onclick=()=>mtLookup(b.dataset.nm||$('#mtName').value.trim(), b.dataset.uid));
