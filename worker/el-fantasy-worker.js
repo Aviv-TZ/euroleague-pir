@@ -173,7 +173,16 @@ async function lookup(env, url) {
   const squadRaw = await api(env, `UserTeam/GetUserAndTeam?seasonId=${await season(env, lg)}&userId=${t.userId}`, true, lg);
   const size = await leagueSize(env, lg);
   const info = teamInfo(t);
-  const ut = (squadRaw && squadRaw.data && squadRaw.data.userTeam) || {};
+  let ut = (squadRaw && squadRaw.data && squadRaw.data.userTeam) || null;
+  // before a game's first round locks the fantasy site shows no squad to other users, not even to its owner through
+  // this endpoint; the owner's own team (the account the Worker logs in with) comes from the "connected user" call
+  if (!ut) {
+    try {
+      const me = await api(env, `Account/GetConnectedUserAndTeam?seasonId=${await season(env, lg)}`, true, lg);
+      if (me && me.data && me.data.user && String(me.data.user.id) === String(t.userId)) ut = me.data.userTeam || null;
+    } catch (e) {}
+  }
+  ut = ut || {};
   // every non-removed entry with its flags: during a transfer window the site can list both the
   // outgoing and the incoming players (isActive / addedRoundId tell them apart) - the page decides.
   const players = (ut.userTeamPlayers || []).filter(x => x && x.player && !x.isRemoved).map(x => ({

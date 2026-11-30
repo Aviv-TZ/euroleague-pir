@@ -1602,7 +1602,9 @@ async function mtLookup(name, userId, quiet=false){
       try{ localStorage.setItem(LSK('my_team'), j.team.name); localStorage.setItem(LSK('my_team_id'), String(j.team.userId)); }catch(e){}
       // transfer window: entries added for the open round are this window's transfers (the fantasy site counts only those)
       const R = j.round || null, open = !!(R && R.windowEnd && Date.now() < ilTime(R.windowEnd));
-      const pendOf = x => !!(open && x.added!=null && x.added===R.id);
+      // a team built in this window (the game's first round): no squad was locked before it, so nothing counts as a transfer
+      const fresh = !!(open && j.squad.length && j.squad.every(x=>x.added!=null && x.added===R.id));
+      const pendOf = x => !fresh && !!(open && x.added!=null && x.added===R.id);
       const coachRaw = j.squad.filter(x=>x.pos===4).sort((a,b)=>(b.added||0)-(a.added||0))[0];
       MT.sq = j.squad.filter(x=>x.pos!==4).map(x=>{ const p = byS5.get(x.s5id);
         return {s5id:x.s5id, p, name:(p&&(p.he||p.name))||x.name, price:x.price, pos:S5POS[x.pos], pend:pendOf(x),
@@ -1612,7 +1614,7 @@ async function mtLookup(name, userId, quiet=false){
       // bonuses: 1 triple captain, 2 extra transfers, 3 captain + vice-captain double, 4 full bench
       const on = id => open && (j.bonuses||[]).some(b=>b.id===id && b.round===R.id);
       MT.win = {open, round:R, made: MT.sq.filter(x=>x.pend).length + (MT.coach&&MT.coach.pend?1:0),
-                limit: R ? (on(2) && R.subsBonus ? R.subsBonus : (R.subs ?? 3)) : 3,
+                limit: fresh ? 99 : R ? (on(2) && R.subsBonus ? R.subsBonus : (R.subs ?? 3)) : 3, fresh,
                 free: new Set(open ? (j.removed||[]) : []), bonuses: j.bonuses||[],
                 boost: (on(1)||on(3)||on(4)) ? {tc:on(1), dc:on(3), bench:on(4)} : null, subsOn: on(2)};
       MT.bank = 100 - MT.sq.reduce((s,x)=>s+x.price,0) - (MT.coach?MT.coach.price:0);
@@ -1715,7 +1717,7 @@ function siteSquad(){
         <path d="M34 32 A16 10 0 0 0 66 32" fill="none"/><line x1="3" y1="70" x2="97" y2="70"/>
         <circle cx="50" cy="70" r="11" fill="none"/><path d="M10 138 L10 120 A40 32 0 0 1 90 120 L90 138" fill="none"/></svg>
         <div class="crow">${row('Center')}</div><div class="crow">${row('Forward')}</div><div class="crow">${row('Guard')}</div></div>
-      ${MT.win&&MT.win.open?`<div class="note">${MT.win.made?`חדש = שחקן שהוכנס בחלון החילופים הנוכחי (${MT.win.made} מתוך ${MT.win.limit} חילופים נוצלו). אפשר להוציא אותו או להחזיר את מי שיצא בלי לבזבז חילוף.`:`הסגל כפי שננעל במחזור הקודם (חילופים פתוחים לא מוצגים)`}</div>`:''}
+      ${MT.win&&MT.win.fresh?'<div class="note">הסגל ששמרת לקראת המחזור הראשון של המשחק</div>':MT.win&&MT.win.open?`<div class="note">${MT.win.made?`חדש = שחקן שהוכנס בחלון החילופים הנוכחי (${MT.win.made} מתוך ${MT.win.limit} חילופים נוצלו). אפשר להוציא אותו או להחזיר את מי שיצא בלי לבזבז חילוף.`:`הסגל כפי שננעל במחזור הקודם (חילופים פתוחים לא מוצגים)`}</div>`:''}
       ${benchRow(`ספסל באתר · ${bo.bench?'100% (בונוס)':'50%'}`, bn.map(x=>card(x,'bcard')).join(''), ci?coachCard(ci.c, ci.fps[0], MT.coach.pend?'<span class="cnew">חדש</span>':'', (()=>{ const a = coachActual(ci.c.team); return a ? gapFoot(a.pts, a.live, ci.fps[0], false) : ''; })()):'')}
     </div>`;
 }
@@ -1777,6 +1779,7 @@ function simItem(id, base){
 // transfers allowed in round r (whole window; in the open window the transfers already made are part of the squad and counted)
 function simLimitFull(r, h, C){
   const W = MT.win || {}, extra = chipOn(C,2,r) ? ((W.round&&W.round.subsBonus)||9) : null;
+  if(h===0 && W.open && W.fresh) return 99;   // the game's first window: the squad is still being built, no limit
   return h===0 && W.open ? (extra ?? (C[2]&&C[2].fixed ? W.limit : (W.round&&W.round.subs) || 3)) : (extra ?? 3);
 }
 const simLimit = (r, h, C) => { const W = MT.win || {}; return Math.max(0, simLimitFull(r,h,C) - (h===0 && W.open ? (W.made||0) : 0)); };
@@ -2134,7 +2137,7 @@ function renderMyTeam(){
         ${MT.must.size?`<div class="note">שחקן שכבר בסגל לא יימכר; שחקן מחוץ לסגל ייקנה בכל התוכניות (עולה חילוף)</div>`:''}
         ${MT.must.size && rec && !plans.length?'<div class="fwarn">אין תוכנית חוקית עם השחקנים שנבחרו: בדוק תקציב, מספר חילופים, עד 2 מאותה קבוצה ומגבלות העמדות</div>':''}
         ${MT.off?`<div class="roundnote">מחזור ${M.next_round} כבר בעיצומו – החילופים מחושבים לקראת מחזור ${NR()}${NEXT.data?` (תחזית מעודכנת ${dayFmt.format(new Date(NEXT.data.generated_utc))})`:''}</div>`:''}
-        <div class="hint">3 התוכניות עם הכי הרבה נקודות צפויות ב${rangeTxt}. לחץ על תוכנית כדי לראות את ההרכב.${MT.win&&MT.win.open?` מספר החילופים בכל תוכנית נספר כמו באתר הפנטזי – סה"כ בחלון הנוכחי, מתוך ${MT.win.limit}${MT.win.subsOn?' (בונוס חילופים מופעל)':''}${MT.win.made?`; ${MT.win.made} כבר בוצעו, ואפשר לבטל אותם בלי עלות`:''}.`:''}${MT.win&&MT.win.boost?` הבונוסים שהפעלת למחזור ${rr(0)} נלקחים בחשבון.`:''}</div>
+        <div class="hint">3 התוכניות עם הכי הרבה נקודות צפויות ב${rangeTxt}. לחץ על תוכנית כדי לראות את ההרכב.${MT.win&&MT.win.fresh?' החלון הראשון של המשחק: הסגל עוד נבנה, ואין הגבלה על מספר החילופים.':MT.win&&MT.win.open?` מספר החילופים בכל תוכנית נספר כמו באתר הפנטזי – סה"כ בחלון הנוכחי, מתוך ${MT.win.limit}${MT.win.subsOn?' (בונוס חילופים מופעל)':''}${MT.win.made?`; ${MT.win.made} כבר בוצעו, ואפשר לבטל אותם בלי עלות`:''}.`:''}${MT.win&&MT.win.boost?` הבונוסים שהפעלת למחזור ${rr(0)} נלקחים בחשבון.`:''}</div>
         ${!rec?'<div class="empty">מחשב חילופים…</div>':`<div class="note">הסגל הנוכחי בלי חילופים: <b>${f(rec.baseV,1)}</b> נקודות צפויות ב${rangeTxt}</div>
           ${plans.map((r,i)=>{ const gain = r.v-rec.baseV;
             return `<div class="trow pick ${i===MT.sel?'best':''}" data-plan="${i}" title="לחץ להצגת ההרכב של התוכנית">
