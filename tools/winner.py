@@ -423,7 +423,7 @@ def build_page(data):
     """The EuroLeague page's template, pointed at this folder's files and with the Winner League's texts."""
     with open(os.path.join(ROOT, 'web', 'template.html'), encoding='utf-8') as fh: s = fh.read()
     season = data['meta']['season']
-    s = s.replace('/*__SITE__*/null', json.dumps(dict(league='winner', dir='docs/winner', live=True, myteam=False)))
+    s = s.replace('/*__SITE__*/null', json.dumps(dict(league='winner', dir='docs/winner', live=True, myteam=True)))
     s = s.replace('יורוליג 2026/27', f'ליגת ווינר סל {season}')
     s = s.replace('/*__EL_DATA__*/null', json.dumps(data, ensure_ascii=False, separators=(',', ':')))
     with open(os.path.join(OUT, 'index.html'), 'w', encoding='utf-8') as fh: fh.write(s)

@@ -8,13 +8,15 @@ The window closes at the first tip of the next round and opens after the last ga
 Also keeps docs/own_base.json: ownership as it was when the window opened (the last reading taken while the previous
 round was locked), so the site can show who was bought / sold the most since then.
 
-Usage: python3 tools/ownership.py [--force]       (run every 30 minutes; it decides by itself whether a refresh is due)
-Prints 'updated' when docs/own.json changed."""
+Usage: python3 tools/ownership.py [--force] [--league winner]   (run every 30 minutes; it decides by itself whether a refresh is due)
+--league winner: the Israeli league game, files in docs/winner/. Prints 'updated' when own.json changed."""
 import json, os, sys, time, urllib.request
 from datetime import datetime, timedelta, timezone
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DOCS = os.path.join(ROOT, 'docs')
+LEAGUE = sys.argv[sys.argv.index('--league') + 1] if '--league' in sys.argv else 'euroleague'
+DOCS = os.path.join(ROOT, 'docs', 'winner') if LEAGUE == 'winner' else os.path.join(ROOT, 'docs')
+URLNAME = 'fantasybasket' if LEAGUE == 'winner' else 'fantasyeuroleague'
 API = 'https://dreamteam.sport5.co.il/api'
 WORKER = 'https://el-fantasy.aviv-tzafrir.workers.dev'
 UA = {'User-Agent': 'Mozilla/5.0 (compatible; fantasy-ownership)'}
@@ -67,9 +69,11 @@ def cadence(locked, hours):
 
 def fetch():
     lg = get(f'{API}/Leagues/GetLeagues') or {}
-    sid = next((l['currentSeasonId'] for l in lg.get('data') or [] if l.get('urlName') == 'fantasyeuroleague'), None)
+    sid = next((l['currentSeasonId'] for l in lg.get('data') or [] if l.get('urlName') == URLNAME), None)
     tp = get(f'{API}/Players/GetTeamsAndPlayers?seasonId={sid}') if sid else None
-    size = (get(f'{WORKER}/size') or {}).get('leagueSize')
+    sz = get(f'{WORKER}/size' + ('?league=winner' if LEAGUE == 'winner' else '')) or {}
+    # a Worker that does not know the league answers with the EuroLeague size: no reading then
+    size = sz.get('leagueSize') if (LEAGUE == 'euroleague' or sz.get('league') == LEAGUE) else None
     if not tp or not size: return None
     ids = [p['id'] for t in tp.get('data') or [] for p in t.get('players') or []]
     own, inj = {}, []

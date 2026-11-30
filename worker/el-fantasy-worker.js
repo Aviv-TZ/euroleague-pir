@@ -1,8 +1,9 @@
-// Cloudflare Worker: look up a sport5 EuroLeague fantasy team by name.
+// Cloudflare Worker: look up a sport5 fantasy team by name - EuroLeague (default) or the Israeli league ("league=winner").
 // Secrets (Settings → Variables and Secrets, type "Secret"): S5_EMAIL, S5_PASSWORD, DEBUG_KEY
 // Public endpoints (used by the GitHub Pages site):
 //   /lookup?name=<team name>   → rank, league size, scores and the squad (sanitised, no personal data)
 //   /lookup?userId=<id>        → same, when several teams share a name
+//   every endpoint takes &league=winner for the Israeli basketball league game (same login, same API)
 // Private endpoint (for setup checks only, needs DEBUG_KEY):
 //   /debug?key=<DEBUG_KEY>&name=<team name>
 //
@@ -13,16 +14,23 @@ const API = 'https://dreamteam.sport5.co.il/api/';
 const ALLOWED_ORIGIN = 'https://aviv-tz.github.io';
 const MAX_LOOKUPS_PER_MIN = 20;
 
-let COOKIE = null, SEASON = null, SIZE = null, SIZE_AT = 0;
-const FALLBACK_SEASON = 11;   // sport5 EuroLeague fantasy season 2026/27
+let COOKIE = null;
+// the two games: sport5 league (urlName), fallback season id and the site a browser would come from
+const LEAGUES = {
+  euroleague: { url: 'fantasyeuroleague', season: 11, origin: 'https://fantasyeuroleague.sport5.co.il', referer: 'https://fantasyeuroleague.sport5.co.il/' },
+  winner:     { url: 'fantasybasket',     season: 13, origin: 'https://dreamteam.sport5.co.il',          referer: 'https://dreamteam.sport5.co.il/fantasybasket' }
+};
+const LG = {};   // per league: season, size, size time, round, round time
+const lgOf = url => LEAGUES[url.searchParams.get('league')] ? url.searchParams.get('league') : 'euroleague';
+const st = lg => (LG[lg] = LG[lg] || { season: null, size: null, sizeAt: 0, round: null, roundAt: 0 });
 // Same headers a browser on the fantasy site sends
-const BH = {
+const BASEH = {
   'Accept': 'application/json, text/plain, */*',
   'Accept-Language': 'he-IL,he;q=0.9,en;q=0.8',
-  'Origin': 'https://fantasyeuroleague.sport5.co.il',
-  'Referer': 'https://fantasyeuroleague.sport5.co.il/',
   'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36'
 };
+const hdr = (lg = 'euroleague') => ({ ...BASEH, Origin: LEAGUES[lg].origin, Referer: LEAGUES[lg].referer });
+const BH = hdr('euroleague');
 let windowStart = 0, windowCount = 0, sWindowStart = 0, sWindowCount = 0;
 const MAX_SEARCHES_PER_MIN = 40;
 
@@ -52,61 +60,64 @@ async function login(env) {
 }
 
 // GET with the session cookie; logs in again once if the session expired.
-async function api(env, path, retry = true) {
+async function api(env, path, retry = true, lg = 'euroleague') {
   if (!COOKIE) await login(env);
-  const res = await fetch(API + path, { redirect: 'manual', headers: { ...BH, Cookie: COOKIE } });
+  const res = await fetch(API + path, { redirect: 'manual', headers: { ...hdr(lg), Cookie: COOKIE } });
   const text = await res.text();
   if (res.status >= 300 || text.trimStart().startsWith('<')) {
     if (!retry) throw new Error('not authorised (status ' + res.status + ')');
-    COOKIE = null; return api(env, path, false);
+    COOKIE = null; return api(env, path, false, lg);
   }
   return JSON.parse(text);
 }
 
-async function season(env) {
-  if (SEASON) return SEASON;
+async function season(env, lg = 'euroleague') {
+  const s = st(lg);
+  if (s.season) return s.season;
   try {
-    const r = await fetch(API + 'Leagues/GetLeagues', { headers: BH }).then(r => r.json());
-    const l = (r.data || []).find(x => (x.urlName || '').toLowerCase() === 'fantasyeuroleague');
-    if (l) return (SEASON = l.currentSeasonId);
+    const r = await fetch(API + 'Leagues/GetLeagues', { headers: hdr(lg) }).then(r => r.json());
+    const l = (r.data || []).find(x => (x.urlName || '').toLowerCase() === LEAGUES[lg].url);
+    if (l) return (s.season = l.currentSeasonId);
   } catch (e) {}
-  return (SEASON = FALLBACK_SEASON);
+  return (s.season = LEAGUES[lg].season);
 }
 
 // Current fantasy round (public): id, transfers allowed, window end. Cached 10 minutes.
-let ROUND = null, ROUND_AT = 0;
-async function currentRound(env) {
-  if (ROUND && Date.now() - ROUND_AT < 600e3) return ROUND;
+async function currentRound(env, lg = 'euroleague') {
+  const s = st(lg);
+  if (s.round && Date.now() - s.roundAt < 600e3) return s.round;
   try {
-    const r = await fetch(API + `Leagues/Get?seasonId=${await season(env)}`, { headers: BH }).then(r => r.json());
+    const r = await fetch(API + `Leagues/Get?seasonId=${await season(env, lg)}`, { headers: hdr(lg) }).then(r => r.json());
     const d = r && r.data;
     if (d && d.id) {
-      ROUND = { id: d.id, index: d.roundIndex, subs: d.availableSubstitutions,
-                subsBonus: d.season ? d.season.allowedSubsInSubsBonus : null,
-                windowStart: d.exchangeStartDate, windowEnd: d.exchangeEndDate };
-      ROUND_AT = Date.now();
+      s.round = { id: d.id, index: d.roundIndex, subs: d.availableSubstitutions,
+                  subsBonus: d.season ? d.season.allowedSubsInSubsBonus : null,
+                  windowStart: d.exchangeStartDate, windowEnd: d.exchangeEndDate };
+      s.roundAt = Date.now();
     }
   } catch (e) {}
-  return ROUND;
+  return s.round;
 }
 
-const leaguePage = async (env, page, search = '') =>
-  api(env, `CustomLeagues/GetLeagueData?seasonId=${await season(env)}&isPerRound=false&page=${page}&searchText=${encodeURIComponent(search)}`);
+const leaguePage = async (env, page, search = '', lg = 'euroleague') =>
+  api(env, `CustomLeagues/GetLeagueData?seasonId=${await season(env, lg)}&isPerRound=false&page=${page}&searchText=${encodeURIComponent(search)}`, true, lg);
 const teamsOf = r => (r && r.data && r.data.teams) || [];
 
 // League size: binary search for the last page (about 15-20 requests), cached for 12 hours.
-async function leagueSize(env) {
-  if (SIZE && Date.now() - SIZE_AT < 12 * 3600e3) return SIZE;
-  const n = teamsOf(await leaguePage(env, 0)).length;
+async function leagueSize(env, lg = 'euroleague') {
+  const s = st(lg);
+  if (s.size && Date.now() - s.sizeAt < 12 * 3600e3) return s.size;
+  const page = p => leaguePage(env, p, '', lg);
+  const n = teamsOf(await page(0)).length;
   if (!n) throw new Error('empty league table');
   let hi = 1;
-  while (hi < 1 << 20 && teamsOf(await leaguePage(env, hi)).length === n) hi *= 2;
+  while (hi < 1 << 20 && teamsOf(await page(hi)).length === n) hi *= 2;
   let lo = hi >> 1;
-  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (teamsOf(await leaguePage(env, m)).length === n) lo = m; else hi = m; }
-  let last = teamsOf(await leaguePage(env, hi));
-  if (!last.length) { hi -= 1; last = teamsOf(await leaguePage(env, hi)); }
-  SIZE = hi * n + last.length; SIZE_AT = Date.now();
-  return SIZE;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (teamsOf(await page(m)).length === n) lo = m; else hi = m; }
+  let last = teamsOf(await page(hi));
+  if (!last.length) { hi -= 1; last = teamsOf(await page(hi)); }
+  s.size = hi * n + last.length; s.sizeAt = Date.now();
+  return s.size;
 }
 
 // Squad: keep only player/coach objects and only non-personal fields.
@@ -146,20 +157,21 @@ function rateLimited() {
 }
 
 async function lookup(env, url) {
+  const lg = lgOf(url);
   const name = (url.searchParams.get('name') || '').trim();
   const userId = url.searchParams.get('userId');
   if (!name && !userId) return json({ error: 'missing name' }, 400);
   if (rateLimited()) return json({ error: 'busy, try again in a minute' }, 429);
   const norm = s => (s || '').replace(/\s+/g, ' ').trim().toLowerCase();
-  const found = teamsOf(await leaguePage(env, 0, name || ''));
+  const found = teamsOf(await leaguePage(env, 0, name || '', lg));
   let matches = userId ? found.filter(t => String(t.userId) === String(userId))
                        : found.filter(t => norm(t.name) === norm(name));
   if (!matches.length && userId && name === '') return json({ error: 'not found' }, 404);
   if (matches.length > 1) return json({ choose: matches.map(teamInfo) });
   if (!matches.length) return json({ suggestions: found.slice(0, 10).map(teamInfo) });
   const t = matches[0];
-  const squadRaw = await api(env, `UserTeam/GetUserAndTeam?seasonId=${await season(env)}&userId=${t.userId}`);
-  const size = await leagueSize(env);
+  const squadRaw = await api(env, `UserTeam/GetUserAndTeam?seasonId=${await season(env, lg)}&userId=${t.userId}`, true, lg);
+  const size = await leagueSize(env, lg);
   const info = teamInfo(t);
   const ut = (squadRaw && squadRaw.data && squadRaw.data.userTeam) || {};
   // every non-removed entry with its flags: during a transfer window the site can list both the
@@ -173,8 +185,8 @@ async function lookup(env, url) {
   // players taken out during the open window: bringing one back is free on the fantasy site
   const removed = (ut.userTeamPlayers || []).filter(x => x && x.player && x.isRemoved).map(x => x.player.id);
   const bonuses = (ut.bonusesData || []).map(b => ({ id: b.bonusId, round: b.usageRoundId }));
-  return json({ team: info, leagueSize: size, percentile: Math.round(1000 * info.position / size) / 10,
-                squad: players, removed, bonuses, round: await currentRound(env),
+  return json({ league: lg, team: info, leagueSize: size, percentile: Math.round(1000 * info.position / size) / 10,
+                squad: players, removed, bonuses, round: await currentRound(env, lg),
                 captainId: ut.captainId ?? null, subCaptainId: ut.subCaptainId ?? null },
               200, { 'Cache-Control': 'public, max-age=900' });
 }
@@ -193,19 +205,21 @@ export default {
       if (url.pathname === '/search') {    // autocomplete: one request per query, cached 15 min
         const q = (url.searchParams.get('q') || '').trim();
         if (q.length < 3) return json({ teams: [] });
-        const key = new Request(url.origin + '/search?q=' + encodeURIComponent(q.toLowerCase()));
+        const lg = lgOf(url);
+        const key = new Request(url.origin + '/search?q=' + encodeURIComponent(q.toLowerCase()) + (lg !== 'euroleague' ? '&league=' + lg : ''));
         const hit = await caches.default.match(key); if (hit) return hit;
         const now = Date.now(); if (now - sWindowStart > 60e3) { sWindowStart = now; sWindowCount = 0; }
         if (++sWindowCount > MAX_SEARCHES_PER_MIN) return json({ error: 'busy' }, 429);
-        const teams = teamsOf(await leaguePage(env, 0, q)).slice(0, 12).map(teamInfo);
-        const res = json({ teams }, 200, { 'Cache-Control': 'public, max-age=900' });
+        const teams = teamsOf(await leaguePage(env, 0, q, lg)).slice(0, 12).map(teamInfo);
+        const res = json({ league: lg, teams }, 200, { 'Cache-Control': 'public, max-age=900' });
         ctx.waitUntil(caches.default.put(key, res.clone()));
         return res;
       }
       if (url.pathname === '/size') {      // league size only (cached 6 h) - used for ownership %
-        const cache = caches.default, key = new Request(url.origin + '/size');
+        const lg = lgOf(url);
+        const cache = caches.default, key = new Request(url.origin + '/size' + (lg !== 'euroleague' ? '?league=' + lg : ''));
         const hit = await cache.match(key); if (hit) return hit;
-        const res = json({ leagueSize: await leagueSize(env) }, 200, { 'Cache-Control': 'public, max-age=21600' });
+        const res = json({ league: lg, leagueSize: await leagueSize(env, lg) }, 200, { 'Cache-Control': 'public, max-age=21600' });
         ctx.waitUntil(cache.put(key, res.clone()));
         return res;
       }
@@ -228,15 +242,16 @@ export default {
         if (!ck) return json(out);
         COOKIE = ck;
         // 3. search the general league
-        const sr = await fetch(API + `CustomLeagues/GetLeagueData?seasonId=${await season(env)}&isPerRound=false&page=0&searchText=${encodeURIComponent(name)}`,
-                               { redirect: 'manual', headers: { ...BH, Cookie: COOKIE } });
+        const lg = lgOf(url); out.league = lg;
+        const sr = await fetch(API + `CustomLeagues/GetLeagueData?seasonId=${await season(env, lg)}&isPerRound=false&page=0&searchText=${encodeURIComponent(name)}`,
+                               { redirect: 'manual', headers: { ...hdr(lg), Cookie: COOKIE } });
         const st = await peek('step3_search', sr);
         let teams = []; try { teams = teamsOf(JSON.parse(st)); } catch (e) {}
         out.step3_search.count = teams.length; out.step3_search.first = teams[0] ? teamInfo(teams[0]) : null;
         if (!teams[0]) return json(out);
         // 4. squad of the first match
-        const qr = await fetch(API + `UserTeam/GetUserAndTeam?seasonId=${await season(env)}&userId=${teams[0].userId}`,
-                               { redirect: 'manual', headers: { ...BH, Cookie: COOKIE } });
+        const qr = await fetch(API + `UserTeam/GetUserAndTeam?seasonId=${await season(env, lg)}&userId=${teams[0].userId}`,
+                               { redirect: 'manual', headers: { ...hdr(lg), Cookie: COOKIE } });
         const qt = await peek('step4_squad', qr);
         try { const raw = JSON.parse(qt);
           out.step4_squad.squad = squadFrom(raw); out.step4_squad.flags = flagsOf(raw);
@@ -245,7 +260,7 @@ export default {
         delete out.step4_squad.head;
         return json(out);
       }
-      return json({ ok: true, endpoints: ['/lookup?name=', '/search?q=', '/size', '/debug?key=&name='] });
+      return json({ ok: true, leagues: Object.keys(LEAGUES), endpoints: ['/lookup?name=', '/search?q=', '/size', '/debug?key=&name=', '(each with &league=winner)'] });
     } catch (e) {
       return json({ error: String(e.message || e) }, 500);
     }

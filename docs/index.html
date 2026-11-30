@@ -1379,6 +1379,9 @@ function renderSquad(){
 
 // ---------- H. My team: rank, percentile, ownership and transfers over a horizon (via the Cloudflare Worker) ----------
 const WORKER = 'https://el-fantasy.aviv-tzafrir.workers.dev';
+// the Israeli league game goes through the same Worker with &league=winner; saved data is kept apart per league
+const WQ = SITE.league==='winner' ? '&league=winner' : '';
+const LSK = k => SITE.league==='winner' ? 'wl_'+k : 'el_'+k;
 const S5POS = {1:'Guard', 2:'Forward', 3:'Center', 4:'Coach'};
 const byS5 = new Map(P.filter(p=>p.s5id!=null).map(p=>[p.s5id,p]));
 const FUT = (M.fut_rounds||[]), FUT0 = FUT;
@@ -1588,13 +1591,15 @@ async function mtLookup(name, userId, quiet=false){
   if(!quiet){ MT.loading = true; MT.err = null; MT.data = null; MT.rec = null; MT.sq = null; renderMyTeam(); }
   try{
     const q = userId ? `userId=${encodeURIComponent(userId)}&name=${encodeURIComponent(name||'')}` : `name=${encodeURIComponent(name)}`;
-    const j = await (await fetch(`${WORKER}/lookup?${q}`)).json();
+    const j = await (await fetch(`${WORKER}/lookup?${q}${WQ}`)).json();
+    // a Worker that does not know the Israeli league yet answers with the EuroLeague team: never show that here
+    if(SITE.league==='winner' && (j.team || j.choose || j.suggestions) && j.league!=='winner') throw new Error('שירות הקבוצות עוד לא עודכן לליגת ווינר סל');
     if(quiet && (j.error || !j.team)) return;
     if(j.error) throw new Error(j.error==='busy, try again in a minute' ? 'יותר מדי חיפושים כרגע, נסה שוב בעוד דקה' : j.error);
     MT.data = j;
     if(j.team){
       MT.q = j.team.name.trim(); MT.capId = j.captainId; MT.vcId = j.subCaptainId; if(!quiet) MT.coachMode = 'auto';
-      try{ localStorage.setItem('el_my_team', j.team.name); localStorage.setItem('el_my_team_id', String(j.team.userId)); }catch(e){}
+      try{ localStorage.setItem(LSK('my_team'), j.team.name); localStorage.setItem(LSK('my_team_id'), String(j.team.userId)); }catch(e){}
       // transfer window: entries added for the open round are this window's transfers (the fantasy site counts only those)
       const R = j.round || null, open = !!(R && R.windowEnd && Date.now() < ilTime(R.windowEnd));
       const pendOf = x => !!(open && x.added!=null && x.added===R.id);
@@ -1617,8 +1622,8 @@ async function mtLookup(name, userId, quiet=false){
   MT.loading = false; renderMyTeam();
 }
 // the saved team opens by itself on every visit, with fresh data; refreshed every 15 minutes while open
-function mtSaved(){ try{ return {name: localStorage.getItem('el_my_team')||'', id: localStorage.getItem('el_my_team_id')||''}; }catch(e){ return {name:'', id:''}; } }
-function mtForget(){ try{ localStorage.removeItem('el_my_team'); localStorage.removeItem('el_my_team_id'); }catch(e){}
+function mtSaved(){ try{ return {name: localStorage.getItem(LSK('my_team'))||'', id: localStorage.getItem(LSK('my_team_id'))||''}; }catch(e){ return {name:'', id:''}; } }
+function mtForget(){ try{ localStorage.removeItem(LSK('my_team')); localStorage.removeItem(LSK('my_team_id')); }catch(e){}
   Object.assign(MT, {data:null, rec:null, sq:null, coach:null, err:null, q:''}); renderMyTeam(); }
 async function mtCompute(){
   MT.rec = null; renderMyTeam();
@@ -1717,7 +1722,9 @@ function siteSquad(){
 // the 4 fantasy bonuses (each once a season): used in which round / on for the coming round / still available
 function bonusLine(){
   const W = MT.win; if(!W || !W.round) return '';
-  const R = W.round, num = id => id - (R.id - ((R.index??0)+1));
+  const R = W.round, num = id => { const fr = M.fantasy_round_ids;
+    if(fr && fr.length){ const i = fr.indexOf(id); return i>=0 ? (M.fut_rounds||[])[i] : (M.next_round + id - fr[0]); }
+    return id - (R.id - ((R.index??0)+1)); };
   const names = {1:'טריפל קפטן', 3:'דאבל קפטנים', 4:'ניקוד לכל הסגל', 2:`${R.subsBonus||9} חילופים`};
   const st = id => { const b = W.bonuses.find(x=>x.id===id);
     if(!b) return `<span class="bon av">${names[id]}: זמין</span>`;
@@ -1729,7 +1736,7 @@ function bonusLine(){
 // Saved state: {moves:[{r, out, in}], chips:{<bonus id>: <round>}}; a move = one transfer in round r (sport5 ids).
 // Bonus ids as on the fantasy site: 1 triple captain, 2 extra transfers, 3 captain + vice-captain double, 4 full bench.
 const SIM = {anyPos:false, r:null, pick:null, q:'', sort:'round', H:1, rec:null, recKey:'', busy:false, sel:0};
-const simKey = () => 'el_sim_v1_' + (MT.data && MT.data.team ? MT.data.team.userId : '');
+const simKey = () => LSK('sim_v1_') + (MT.data && MT.data.team ? MT.data.team.userId : '');
 function simLoad(){ try{ const st = JSON.parse(localStorage.getItem(simKey())||'{}') || {};
   if(st.b9 && !(st.chips||{})[2]){ st.chips = {...(st.chips||{}), 2:st.b9}; } delete st.b9; return st; }catch(e){ return {}; } }
 function simSave(st){ try{ localStorage.setItem(simKey(), JSON.stringify(st)); }catch(e){} }
@@ -2066,7 +2073,7 @@ function simRender(){
 }
 function renderMyTeam(){
   const box = $('#myTeamView'); if(!box) return;
-  let saved = ''; try{ saved = localStorage.getItem('el_my_team')||''; }catch(e){}
+  let saved = ''; try{ saved = localStorage.getItem(LSK('my_team'))||''; }catch(e){}
   const RO = roundsFrom(MT.off||0), rr = h => RO[h]!=null ? RO[h] : '';
   const rr0 = h => FUT0[h]!=null ? FUT0[h] : '';
   let body = '';
@@ -2141,7 +2148,7 @@ function renderMyTeam(){
 `;
   }
   box.innerHTML = `<div class="card"><h2>הקבוצה שלי</h2>
-      <div class="hint">הקלד את שם הקבוצה שלך בפנטזי יורוליג של ערוץ הספורט – תקבל מקום, אחוזון, חילופים מומלצים ומי השחקנים שהכי פוגעים בך</div>
+      <div class="hint">הקלד את שם הקבוצה שלך בפנטזי ${SITE.league==='winner'?'ליגת העל בכדורסל':'יורוליג'} של ערוץ הספורט – תקבל מקום, אחוזון, חילופים מומלצים ומי השחקנים שהכי פוגעים בך</div>
       <form id="mtForm" class="mtform sbox"><input id="mtName" type="search" placeholder="שם הקבוצה בדיוק כמו באתר" value="${esc(MT.q||saved)}" autocomplete="off"><div class="ac" id="mtAc"></div>
         <button class="btn" type="submit" ${MT.loading?'disabled':''}>${MT.loading?'מחפש…':'חפש'}</button></form></div>
     <div style="margin-top:16px">${body}</div>`;
@@ -2151,7 +2158,8 @@ function renderMyTeam(){
   inp.oninput = ()=>{ MT.q = inp.value; clearTimeout(timer); const q = inp.value.trim();
     if(q.length<3){ ac.classList.remove('on'); return; }
     timer = setTimeout(async ()=>{ const my = ++seq;
-      try{ const j = await (await fetch(`${WORKER}/search?q=${encodeURIComponent(q)}`)).json(); if(my!==seq) return;
+      try{ const j = await (await fetch(`${WORKER}/search?q=${encodeURIComponent(q)}${WQ}`)).json(); if(my!==seq) return;
+        if(SITE.league==='winner' && j.league!=='winner' && (j.teams||[]).length) return;   // old Worker: EuroLeague teams
         const ts = j.teams||[];
         ac.innerHTML = ts.length ? ts.map(t=>`<div data-uid="${t.userId}" data-nm="${esc(t.name)}"><span><b>${esc(t.name)}</b></span><small>מקום ${t.position.toLocaleString('he-IL')} · ${t.totalScore} נק'</small></div>`).join('')
                                  : '<div class="none">לא נמצאו קבוצות</div>';
