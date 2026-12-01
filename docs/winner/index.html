@@ -2138,7 +2138,7 @@ function renderMyTeam(){
       <div class="card" style="margin-top:16px">
         <div class="phead"><h2>חילופים מומלצים</h2>
           <label class="hzl">מאמן: <select id="mtCoach"><option value="auto" ${MT.coachMode==='auto'?'selected':''}>אוטומטי (גם החלפת מאמן)</option>
-            <option value="keep" ${MT.coachMode==='keep'?'selected':''}>להשאיר את ${esc(MT.coach?MT.coach.name:'המאמן')}</option>
+            <option value="keep" ${MT.coachMode==='keep'?'selected':''}>להשאיר את ${esc(MT.coach?MT.coach.name:'המאמן')}${(()=>{ const c = MT.coach && (D.coaches||[]).find(x=>x.s5id===MT.coach.s5id); return c ? ` (${f(c.price,0)}M, צפי ${cLbl} ${f(cH(c),1)})` : ''; })()}</option>
             ${[...(D.coaches||[])].filter(c=>c.fut && (!MT.coach || c.s5id!==MT.coach.s5id)).sort((a,b)=>cH(b)-cH(a)).map(c=>`<option value="${c.s5id}" ${String(MT.coachMode)===String(c.s5id)?'selected':''}>להחליף ל-${esc(c.he||c.raw)} (${f(c.price,0)}M, צפי ${cLbl} ${f(cH(c),1)})</option>`).join('')}</select></label>
           <label class="hzl">להסתכל קדימה: <select id="mtH">${hz.map(h=>`<option value="${h}" ${h===H?'selected':''}>${h===1?`מחזור ${rr(0)} בלבד`:`${h} מחזורים (${rr(0)}–${rr(h-1)})`}</option>`).join('')}</select></label></div>
         ${forcedBox('mtForce', MT.must, 'חייבים להיות בסגל:', id=>{ const p=byS5.get(id); return p?(p.he||p.name):id; })}
