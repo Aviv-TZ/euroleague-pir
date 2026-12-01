@@ -37,7 +37,7 @@ def closing(H, start):
     for bk in BOOKS:
         v = ((H or {}).get('bookmakers') or {}).get(bk)
         if not v: continue
-        best, ml = None, None
+        best, ml, tot = None, None, None
         for mid, m in (v.get('markets') or {}).items():
             info = M.get(mid)
             if not info: continue
@@ -45,8 +45,15 @@ def closing(H, start):
             if None in p: continue
             if info['t'] == 'moneyline': ml = p; continue
             gap = abs(1 / p[0] - 1 / p[1])
+            if info['t'] == 'totals':   # the main total: the over/under whose two prices are closest to even
+                if tot is None or gap < tot[0]: tot = (gap, info['h'], p)
+                continue
             if best is None or gap < best[0]: best = (gap, -info['h'], p)
-        if best: return dict(margin=best[1], book=bk, p1=best[2][0], p2=best[2][1], ml1=ml[0] if ml else None, ml2=ml[1] if ml else None)
+        if best or tot:
+            r = dict(book=bk)
+            if best: r.update(margin=best[1], p1=best[2][0], p2=best[2][1], ml1=ml[0] if ml else None, ml2=ml[1] if ml else None)
+            if tot: r.update(total=tot[1], t_over=tot[2][0], t_under=tot[2][1])
+            return r
     return None
 
 def upcoming_lines():
@@ -91,18 +98,21 @@ def upcoming_lines():
     for f in R:
         lg = lg_of.get(f.get('tournamentId')); bk = ((f.get('bookmakerOdds') or {}).get(f.get('_book', BOOKS[0])) or {})
         if not lg or f.get('statusId') != 0: continue
-        best = None
+        best = None; tot = None
         for mid, m in (bk.get('markets') or {}).items():
             info = M.get(mid)
-            if not info or info['t'] != 'spreads': continue
+            if not info or info['t'] not in ('spreads', 'totals'): continue
             p = [(((m.get('outcomes') or {}).get(str(o)) or {}).get('players') or {}).get('0', {}).get('price') for o in info['o']]
             if None in p: continue
             gap = abs(1 / p[0] - 1 / p[1])
-            if best is None or gap < best[0]: best = (gap, -info['h'])
+            if info['t'] == 'totals':
+                if tot is None or gap < tot[0]: tot = (gap, info['h'])
+            elif best is None or gap < best[0]: best = (gap, -info['h'])
         u = UP.get(f.get('fixtureId'), {})
         h, a = name(lg, f.get('participant1Name') or u.get('team1')), name(lg, f.get('participant2Name') or u.get('team2'))
         if best and h and a:
-            out['euroleague' if lg == 'euroleague' else 'winner'].append(dict(home=h, away=a, start=f.get('startTime'), margin_home=best[1]))
+            out['euroleague' if lg == 'euroleague' else 'winner'].append(dict(home=h, away=a, start=f.get('startTime'), margin_home=best[1],
+                                                                              **({'total': tot[1]} if tot else {})))
     # a league not asked this run (or with no answer) keeps its earlier lines of games not played yet
     try:
         with open(os.path.join(ROOT, 'docs', 'coach_lines.json')) as fh: old = json.load(fh)
@@ -127,7 +137,7 @@ if '--diag' in sys.argv:   # 1 request: which bookmakers price one upcoming fixt
 if '--upcoming' in sys.argv:
     upcoming_lines(); sys.exit(0)
 
-COLS = ['fixtureId', 'league', 'start', 'team1', 'team2', 'margin', 'book', 'p1', 'p2', 'ml1', 'ml2']
+COLS = ['fixtureId', 'league', 'start', 'team1', 'team2', 'margin', 'book', 'p1', 'p2', 'ml1', 'ml2', 'total', 't_over', 't_under']
 fn = os.path.join(D, 'lines.csv')
 have = {}
 if os.path.exists(fn):
@@ -136,7 +146,9 @@ upcoming = []
 now = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
 for lg, tid in LEAGUES.items():
     F = call('fixtures', tournamentId=tid, **{'from': '2026-01-01T00:00:00Z', 'to': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(time.time() + 21 * 86400))}) or []
-    todo = [f for f in F if f.get('statusId') == 2 and f['fixtureId'] not in have]
+    # --totals: finished fixtures already in the file without a total are fetched again (price history is free)
+    todo = [f for f in F if f.get('statusId') == 2 and (f['fixtureId'] not in have or
+            ('--totals' in sys.argv and have[f['fixtureId']].get('total') in (None, '')))]
     upcoming += [dict(fixtureId=f['fixtureId'], league=lg, start=f['startTime'], team1=f.get('participant1Name'), team2=f.get('participant2Name'),
                       hasOdds=f.get('hasOdds')) for f in F if f.get('statusId') == 0]
     print(f'{lg}: {len(F)} fixtures, {len(todo)} finished without a line yet', flush=True)
@@ -148,9 +160,10 @@ for lg, tid in LEAGUES.items():
         if (i + 1) % 25 == 0:
             print(f'  {lg}: {i + 1}/{len(todo)}', flush=True)
             with open(fn, 'w', newline='') as fh:
-                w = csv.DictWriter(fh, fieldnames=COLS); w.writeheader(); w.writerows(sorted(have.values(), key=lambda r: r['start']))
+                w = csv.DictWriter(fh, fieldnames=COLS, extrasaction='ignore'); w.writeheader(); w.writerows(sorted(have.values(), key=lambda r: r['start']))
 with open(fn, 'w', newline='') as fh:
-    w = csv.DictWriter(fh, fieldnames=COLS); w.writeheader(); w.writerows(sorted(have.values(), key=lambda r: r['start']))
+    w = csv.DictWriter(fh, fieldnames=COLS, extrasaction='ignore'); w.writeheader(); w.writerows(sorted(have.values(), key=lambda r: r['start']))
 with open(os.path.join(D, 'upcoming.csv'), 'w', newline='') as fh:
     w = csv.DictWriter(fh, fieldnames=['fixtureId', 'league', 'start', 'team1', 'team2', 'hasOdds']); w.writeheader(); w.writerows(upcoming)
-print(f'lines: {len(have)} fixtures, {sum(1 for r in have.values() if r.get("margin") not in (None, ""))} with a closing spread', flush=True)
+print(f'lines: {len(have)} fixtures, {sum(1 for r in have.values() if r.get("margin") not in (None, ""))} with a closing spread, '
+      f'{sum(1 for r in have.values() if r.get("total") not in (None, ""))} with a closing total', flush=True)

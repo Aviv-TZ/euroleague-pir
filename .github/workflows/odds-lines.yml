@@ -12,6 +12,10 @@ on:
         description: 'fixture id: list the bookmakers pricing it (1 request) and stop'
         required: false
         default: ''
+      totals:
+        description: 'also fetch the closing totals of finished games already in the file (free, about an hour)'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -34,7 +38,7 @@ jobs:
           if [ "$D" = "any" ]; then python3 -u tools/odds_lines.py --upcoming --any          # upcoming lines even beyond 3 days
           elif [ -n "$D" ]; then python3 -u tools/odds_lines.py --diag "$D"; exit 0
           elif [ "${{ github.event.schedule }}" = "41 7,17 * * *" ]; then python3 -u tools/odds_lines.py --upcoming
-          else python3 -u tools/odds_lines.py && python3 -u tools/odds_lines.py --upcoming; fi
+          else python3 -u tools/odds_lines.py ${{ inputs.totals && '--totals' || '' }} && python3 -u tools/odds_lines.py --upcoming; fi
           git config user.name  "el-bot"
           git config user.email "el-bot@users.noreply.github.com"
           git add cm/data/odds/lines.csv cm/data/odds/upcoming.csv docs/coach_lines.json
