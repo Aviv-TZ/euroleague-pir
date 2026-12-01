@@ -303,13 +303,30 @@ def main():
     pts['team'] = pts.team.map(nt)
     opp = pts.merge(pts, on='game_id', suffixes=('', '_o')); opp = opp[opp.team != opp.team_o]
     net = (opp.pts - opp.pts_o).groupby(opp.team).mean().to_dict()
+    # schedule-adjusted ratings (tested on 2024/25-2026/27: coach-points error 13.25->12.81, 14.81->14.18, 17.09->16.30
+    # vs the raw point difference): margin = rating(home) - rating(away) + home edge, ridge-fitted on this season's games
+    gm = pts.merge(pts, on='game_id', suffixes=('', '_o')); gm = gm[gm.team != gm.team_o]
+    hs = allbox[allbox.season == CYEAR].groupby(['game_id', 'team']).home.first().reset_index(); hs['team'] = hs.team.map(nt)
+    gm = gm.merge(hs, on=['game_id', 'team']); gm = gm[gm.home == 1]
+    T_ = sorted(set(gm.team) | set(gm.team_o)); ix_ = {x: i for i, x in enumerate(T_)}
+    X_ = np.zeros((len(gm), len(T_) + 1)); y_ = (gm.pts - gm.pts_o).values
+    for k_, (a_, b_) in enumerate(zip(gm.team, gm.team_o)): X_[k_, ix_[a_]] = 1; X_[k_, ix_[b_]] = -1; X_[k_, -1] = 1
+    A_ = X_.T @ X_ + 2.0 * np.eye(len(T_) + 1); A_[-1, -1] -= 2.0
+    beta_ = np.linalg.solve(A_, X_.T @ y_) if len(gm) else np.zeros(len(T_) + 1)
+    rating = {x: float(beta_[ix_[x]]) for x in T_}
+    home_edge = 2.0   # fixed: home teams won by 1.6-2.2 a game in 2023/24-2025/26 (a fit on one season's games is too noisy)
+    print('coach ratings (schedule adjusted): home edge %.1f, %s' % (home_edge, ', '.join(f'{k}: {v:+.1f}' for k, v in sorted(rating.items(), key=lambda kv: -kv[1])[:4])), flush=True)
+    def margin(team, o, hm):
+        if team in rating and o in rating: return rating[team] - rating[o] + home_edge * (1 if hm else -1)
+        if team in net and o in net: return 0.6 * (net[team] - net[o]) + 2.5 * (1 if hm else -1)
+        return None
     def coach_fut(team):
         out = []
         for r in rounds:
             tot = 0.0
             for (o, hm, _) in fx[r].get(team, []):
-                if team not in net or o not in net: continue
-                mu = 0.6 * (net[team] - net[o]) + 2.5 * (1 if hm else -1)
+                mu = margin(team, o, hm)
+                if mu is None: continue
                 tot += mu + 5 * (2 * 0.5 * (1 + math.erf(mu / 12 / math.sqrt(2))) - 1)
             out.append(round(tot, 1))
         return out
@@ -317,8 +334,8 @@ def main():
         out = []
         for (o, hm, g) in fx[rounds[0]].get(team, []) if rounds else []:
             v = None
-            if team in net and o in net:
-                mu = 0.6 * (net[team] - net[o]) + 2.5 * (1 if hm else -1); v = round(mu + 5 * (2 * 0.5 * (1 + math.erf(mu / 12 / math.sqrt(2))) - 1), 1)
+            mu = margin(team, o, hm)
+            if mu is not None: v = round(mu + 5 * (2 * 0.5 * (1 + math.erf(mu / 12 / math.sqrt(2))) - 1), 1)
             out.append(dict(home=team if hm else o, away=o if hm else team, utc=g.utc.strftime('%Y-%m-%dT%H:%M:%SZ'), ours=v))
         return out
     coaches = []
