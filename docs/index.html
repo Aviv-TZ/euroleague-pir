@@ -2257,13 +2257,14 @@ function renderFilter(){
                            !(FILT.injured && (p.injured || p.out3)))
                 .sort(FILT.sort==='vfm' ? (a,b)=>vfm(b)-vfm(a) || b.m[1].pir-a.m[1].pir
                     : FILT.sort==='price' ? (a,b)=>a.price-b.price || b.m[1].pir-a.m[1].pir
+                    : FILT.sort==='own' ? (a,b)=>(ownPct(b)??-1)-(ownPct(a)??-1) || b.m[1].pir-a.m[1].pir
                     : (a,b)=>b.m[1].pir-a.m[1].pir);
   const head = `<div class="fctl">
       <div class="seg" id="fPos">${Object.entries(posHe).map(([k,h])=>`<button data-p="${k}" class="${FILT.pos.has(k)?'on':''}">${h}</button>`).join('')}</div>
       <label>עד מחיר: <b id="fMaxLbl">${f(FILT.max,0)}M</b>
         <input type="range" id="fMax" min="5" max="${PMAX}" step="1" value="${FILT.max}"></label>
       <label class="chk"><input type="checkbox" id="fInj" ${FILT.injured?'checked':''}> בלי פצועים / מי שלא שיחק ב-3 האחרונים</label>
-      <span class="note">${list.length} שחקנים · לחיצה על מחיר / צפי / נק׳ למיליון ממיינת</span></div>`;
+      <span class="note">${list.length} שחקנים · לחיצה על מחיר / צפי / נק׳ למיליון / אחזקה ממיינת</span></div>`;
   // phones: position and opponent move into the player's second line, so the row fits without scrolling
   const rows = list.slice(0,60).map((p,i)=>`<tr>
       <td class="rk">${i+1}</td>
@@ -2272,10 +2273,11 @@ function renderFilter(){
       <td class="col-mh">${oppText(p)}</td>
       <td class="num">${f(p.price,0)}M</td>
       <td class="num"><b class="m2c">${f(p.m[1].pir,1)}</b></td>
-      <td class="num">${f(vfm(p),2)}</td></tr>`).join('');
+      <td class="num">${f(vfm(p),2)}</td>
+      <td class="num">${ownTxt(p)||'–'}</td></tr>`).join('');
   box.innerHTML = `<details class="card filt" ${box.dataset.open==='1'?'open':''}><summary><h2>חיפוש לפי עמדה ומחיר</h2></summary>
     ${head}
-    ${list.length?`<div class="scroll"><table><thead><tr><th>#</th><th>שחקן</th><th class="col-mh">עמדה</th><th class="col-mh">יריבה</th>${[['price','מחיר','מחיר'],['pir','פנטזי צפוי','צפי'],['vfm','נק׳ למיליון','נק׳ ל-1M']].map(([k,l,sh])=>`<th class="num fsort ${FILT.sort===k?'on':''}" data-s="${k}" title="מיון">${FILT.sort===k?'▼ ':''}<span class="tl">${l}</span><span class="ts">${sh}</span></th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>
+    ${list.length?`<div class="scroll"><table><thead><tr><th>#</th><th>שחקן</th><th class="col-mh">עמדה</th><th class="col-mh">יריבה</th>${[['price','מחיר','מחיר'],['pir','פנטזי צפוי','צפי'],['vfm','נק׳ למיליון','נק׳ ל-1M'],['own','אחזקה','אחז׳']].map(([k,l,sh])=>`<th class="num fsort ${FILT.sort===k?'on':''}" data-s="${k}" title="מיון">${FILT.sort===k?'▼ ':''}<span class="tl">${l}</span><span class="ts">${sh}</span></th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>
     ${list.length>60?'<p class="note">מוצגים 60 הראשונים</p>':''}`:'<div class="empty">אין שחקנים שעומדים בסינון</div>'}
   </details>`;
   const d = $('details.filt', box); d.ontoggle = ()=>{ box.dataset.open = d.open?'1':'0'; };
