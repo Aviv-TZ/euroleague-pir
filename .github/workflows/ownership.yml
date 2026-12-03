@@ -32,7 +32,7 @@ jobs:
           git config user.name  "el-bot"
           git config user.email "el-bot@users.noreply.github.com"
           publish() {
-            git add $(ls docs/own.json docs/own_base.json docs/winner/own.json docs/winner/own_base.json 2>/dev/null)   # only the files that exist
+            git add $(ls docs/own.json docs/own_base.json docs/winner/own.json docs/winner/own_base.json docs/injuries.json 2>/dev/null)   # only the files that exist
             if git diff --cached --quiet; then echo "Nothing new"; return 0; fi
             git commit -q -m "Ownership $(date -u +%Y-%m-%dT%H:%MZ)"
             for i in 1 2 3 4; do
@@ -43,7 +43,7 @@ jobs:
             echo "Publish failed"; git reset -q --hard origin/main || true
           }
           START=$(date +%s)
-          both() { python3 tools/ownership.py $1; python3 tools/ownership.py $1 --league winner || true; }
+          both() { python3 tools/ownership.py $1; python3 tools/ownership.py $1 --league winner || true; python3 tools/injuries_el.py || true; }
           both "$FORCE"; publish
           while [ $(( $(date +%s) - START )) -lt 19800 ]; do
             W1=$(python3 tools/ownership.py --wait); W2=$(python3 tools/ownership.py --wait --league winner || echo 0)

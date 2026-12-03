@@ -1403,8 +1403,32 @@ async function loadOwn(){
   if(!j || (OWN.updated===j.updated_utc && (OWN.base&&OWN.base.updated_utc)===(b&&b.updated_utc))) return;
   OWN.size=j.size; OWN.own=j.own||{}; OWN.updated=j.updated_utc; OWN.base=b;
   // injury flags from the same reading (fresher than the round's data): a player is out when the fantasy site says so
-  if(Array.isArray(j.inj)){ const s = new Set(j.inj.map(Number)); P.forEach(p=>{ if(p.s5id!=null) p.injured = s.has(Number(p.s5id)); }); OWN.injAt = j.updated_utc; }
+  if(Array.isArray(j.inj)){ const s = new Set(j.inj.map(Number)); P.forEach(p=>{ if(p.s5id!=null) p.injS5 = s.has(Number(p.s5id)); }); OWN.injAt = j.updated_utc; applyInjuries(); }
   renderAll(); renderOwnMoves(); renderAbsences();
+}
+// EuroLeague injury report (basketnews.com, docs/injuries.json): "Out" counts as out, like the fantasy site's flag
+const INJ = {map:new Map(), updated:null, page:null};
+P.forEach(p=>{ p.injS5 = !!p.injured; });
+function applyInjuries(){ P.forEach(p=>{ const r = INJ.map.get(p.raw+'||'+p.team); p.injBN = r || null; p.injured = !!p.injS5 || !!(r && r.status==='Out'); }); }
+async function loadInjuries(){
+  if(location.protocol==='file:' || SITE.league!=='euroleague') return;
+  const get = u => fetch(u, {cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);
+  const own = location.hostname.endsWith('.github.io') ? location.hostname.split('.')[0] : null;
+  const repo = own ? location.pathname.split('/').filter(Boolean)[0] : null;
+  const j = [await get('injuries.json?t='+Date.now()), own && repo ? await get(`https://raw.githubusercontent.com/${own}/${repo}/main/docs/injuries.json?t=${Date.now()}`) : null]
+    .filter(x=>x && x.updated_utc).sort((x,y)=>y.updated_utc.localeCompare(x.updated_utc))[0];
+  if(!j || INJ.updated===j.updated_utc) return;
+  INJ.updated = j.updated_utc; INJ.page = j.page_modified;
+  INJ.map = new Map((j.players||[]).filter(r=>r.raw && r.site_team).map(r=>[r.raw+'||'+r.site_team, r]));
+  applyInjuries(); renderAll();
+}
+const INJ_HE = {'Out':'בחוץ', 'Doubtful':'בספק גדול', 'Game-time':'החלטה לפני המשחק', 'Uncertain':'לא ודאי', 'Expected':'צפוי לשחק', 'Ready':'כשיר'};
+function injBanner(p){
+  const r = p && p.injBN; if(!r) return '';
+  const bad = r.status==='Out' || r.status==='Doubtful';
+  return `<div class="note" style="margin-top:8px;padding:8px 10px;border-radius:10px;background:${bad?'rgba(229,72,77,.12)':'rgba(232,163,23,.12)'}">
+    <b>דיווח פציעות: ${INJ_HE[r.status]||esc(r.status)}</b>${r.round?` · ${esc(r.round)}`:''}<br><span dir="ltr" style="display:block;text-align:left">${esc(r.note||'')}</span>
+    <small>basketnews.com${INJ.page?` · עודכן ${dayFmt.format(new Date(INJ.page))}`:''}</small></div>`;
 }
 // Since the transfer window opened. The fantasy site only publishes how many times each player was picked: it goes
 // up when he is bought and does not go down when he is sold. So:
@@ -2358,9 +2382,10 @@ function playerCard(p){
       <button class="btn" id="goCompare">⇄ השוואה</button></div>
     <div class="opp" style="margin-top:8px">יריבה במחזור: <b>${oppText(p)}</b>${p.date?` · ${fmtShortDate(p.date)}`:''}${nextAfter(p)}</div>
     ${actualBanner(p)}
+    ${injBanner(p)}
     ${h2hBlock(p)}
     <div class="chips">
-      ${p.price!=null?`<span class="chip">מחיר פנטזי<b>${f(p.price,0)}M</b></span>`:''}${ownTxt(p)?`<span class="chip">אחזקה<b>${ownTxt(p)}</b></span>`:''}${p.injured?'<span class="chip warnchip">פצוע/חסר באתר הפנטזי</span>':''}
+      ${p.price!=null?`<span class="chip">מחיר פנטזי<b>${f(p.price,0)}M</b></span>`:''}${ownTxt(p)?`<span class="chip">אחזקה<b>${ownTxt(p)}</b></span>`:''}${p.injured?`<span class="chip warnchip">${p.injS5?'פצוע/חסר באתר הפנטזי':'בחוץ לפי דיווח הפציעות'}</span>`:''}
       <span class="chip">משחקים<b>${p.games}</b></span>
       <span class="chip">פנטזי עונה<b>${f(p.avg,2)}</b></span>
       <span class="chip">פנטזי ${p.l5n} אחרונים<b>${f(p.l5,2)}</b></span>
@@ -2559,8 +2584,8 @@ function renderAll(){
 updateSubline(); renderTops(); renderAbsences(); renderFixtures(); renderOpp(); renderFdr(); renderBuilder(); renderSquad(); renderMyTeam(); readHash(); renderPlayer();
 { const sv = mtSaved(); if(sv.name && location.protocol!=='file:') mtLookup(sv.name, sv.id || null); }
 setInterval(()=>{ if(MT.data && MT.data.team && !MT.loading) mtLookup(MT.data.team.name, MT.data.team.userId, true); }, 15*60e3);
-if(SITE.live) loadLive().then(()=>{ pollDirect(); loadNext(); loadPrev(); renderOwnMoves(); }); loadOwn();
-setInterval(loadOwn, 10*60e3);
+if(SITE.live) loadLive().then(()=>{ pollDirect(); loadNext(); loadPrev(); renderOwnMoves(); }); loadOwn(); loadInjuries();
+setInterval(loadOwn, 10*60e3); setInterval(loadInjuries, 30*60e3);
 setInterval(loadNext, 30*60e3);
 window.addEventListener('hashchange', ()=>{ readHash(); renderPlayer(); });
 })();
