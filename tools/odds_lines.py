@@ -69,7 +69,7 @@ def upcoming_lines():
     R = []
     for lg, LD in (('euroleague', el), ('israel', wl)):
         if not soon(LD) and '--any' not in sys.argv: print(f'{lg}: no game in the next 3 days, not asked', flush=True); continue
-        for bk in ('pinnacle+30', '1xbet'):   # Pinnacle opens a game only a day or two ahead; 1xbet days earlier
+        for bk in ('pinnacle', '1xbet'):   # 'pinnacle' (the whole-tournament call does not know 'pinnacle+30'); 1xbet opens games days earlier
             x = call('odds-by-tournaments', wait=1.2, tournamentIds=str(LEAGUES[lg]), bookmaker=bk)
             if isinstance(x, dict): x = x.get('data') or []
             if x: break
