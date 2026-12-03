@@ -2339,6 +2339,35 @@ function cmGame(c, tot, lab){
     <tr class="total"><td>${lab}</td><td></td><td class="num m2c">${f(tot,1)}</td></tr>
   </table>`;
 }
+// ---- player card: browse the coming rounds (projection, rank, opponent and the components of each) ----
+const CARD = {h:0};
+function cardRoundTabs(p){
+  const RO = FUT0 || []; if(!p.fut || RO.length<2 || !(p.cmr || p.gr)) return '';
+  return `<div class="seg" id="cardRounds" style="margin:10px 0 4px;flex-wrap:wrap">${RO.map((r,h)=>`<button data-ch="${h}" class="${h===CARD.h?'on':''}" style="flex:1 1 18%">מחזור ${r}<small style="display:block;font-weight:400">${f(p.fut[h]??0,1)}</small></button>`).join('')}</div>`;
+}
+const FUT_RANKS = {};
+function futRank(p, h){   // rank by the projection of round h among the ranked players
+  if(!FUT_RANKS[h]){ const L = P.filter(q=>q.ranked && q.fut && q.fut[h]>0).sort((a,b)=>b.fut[h]-a.fut[h]); FUT_RANKS[h] = {n:L.length, at:new Map(L.map((q,i)=>[q.id,i+1]))}; }
+  return {rank: FUT_RANKS[h].at.get(p.id), n: FUT_RANKS[h].n};
+}
+function futBlock(p, h){
+  const r = FUT0[h], tot = (p.fut||[])[h] ?? 0, rk = futRank(p, h);
+  let games = [];
+  if(p.gr) games = (p.gr[h]||[]).map(g=>({opp:g.opp, venue:g.venue, date:g.date, pred:g.pred, cm:g.cm}));
+  else if(p.cmr && p.cmr[h]){ const o = oppAt(p.team, r); games = [{opp:o&&o.opp, venue:o&&o.venue, pred:tot, cm:p.cmr[h]}]; }
+  const vs = games.length ? games.map(g=>`${g.opp?vsTxt(g.venue, g.opp, true):''}${g.date?` · ${fmtShortDate(g.date)}`:''}`).join(' + ') : 'אין משחק במחזור';
+  const body = !games.length ? '<div class="empty">אין לקבוצה משחק במחזור הזה</div>'
+    : games.length>1 ? games.map((g,i)=>`<div class="hint" style="margin:${i?10:4}px 0 2px"><b>משחק ${i+1}: ${vsTxt(g.venue, g.opp, true)}</b>${g.date?` · ${fmtShortDate(g.date)}`:''}</div>`+cmGame(g.cm, g.pred, 'פנטזי צפוי במשחק')).join('')
+        + `<table class="comp"><tr class="total"><td>פנטזי צפוי במחזור (${games.length} משחקים)</td><td></td><td class="num m2c">${f(tot,1)}</td></tr></table>`
+    : cmGame(games[0].cm, tot, 'פנטזי צפוי');
+  return `<div class="models"><div class="model m2">
+      <h2><span class="dot m2"></span>מחזור ${r}</h2><div class="opp" style="margin:-4px 0 8px">${vs}</div>
+      <div class="kpis">
+        <div class="kpi"><span>דירוג</span><b>${rk.rank?'#'+rk.rank:'–'}</b><small>מתוך ${rk.n}</small></div>
+        <div class="kpi"><span>פנטזי צפוי</span><b>${f(tot,1)}</b><small>${games.length>1?'×'+games.length+' משחקים':''}</small></div>
+      </div>${body}</div></div>
+    <p class="note">צפי עתידי: מהמשחקים ששוחקו עד היום, מול היריבה ובמגרש של המחזור הזה (בהנחה שהשחקן משחק). הדירוג – מבין השחקנים המדורגים, לפי הצפי למחזור הזה.</p>`;
+}
 function componentsTable(p, m){
   if(p.cm) return cmTable(p);
   const r = p.m[m.k], w = W[m.k], x = p.inputs;
@@ -2396,7 +2425,9 @@ function playerCard(p){
       <span class="chip">דקות עונה<b>${f(p.min,1)}</b></span>
       <span class="chip">דקות ${p.l5n} אחרונים<b>${f(p.l5min,1)}</b></span></div>`;
   if(!p.ranked) return `<div class="card player">${head}<div class="warn">השחקן לא מדורג במחזור זה: ${esc(p.reason)}. לכן אין לו סקור ותחזית פנטזי.</div></div>`;
-  return `<div class="card player">${head}
+  const tabs = cardRoundTabs(p);
+  if(CARD.h>0) return `<div class="card player">${head}${tabs}${futBlock(p, CARD.h)}</div>`;
+  return `<div class="card player">${head}${tabs}
     <div class="models">${MODELS.map(m=>{const r=p.m[m.k]; return `<div class="model ${m.cls}">
       <h2><span class="dot ${m.cls}"></span>${m.long}</h2>
       <div class="kpis">
@@ -2417,6 +2448,7 @@ function renderPlayer(){
   if(mode==='compare'){ pv.innerHTML=''; renderCompare(); return; }
   ca.innerHTML = '';
   pv.innerHTML = playerCard(byId.get(current));
+  pv.querySelectorAll('#cardRounds [data-ch]').forEach(b=>b.onclick=()=>{ CARD.h = +b.dataset.ch; renderPlayer(); });
   pv.querySelectorAll('.pph[data-img]').forEach(async el=>{   // EuroLeague: photo looked up on Wikipedia (as on the court cards)
     const pp = byId.get(+el.dataset.img); if(!pp || pp.img) return;
     const url = await wikiImage(pp);
@@ -2424,7 +2456,7 @@ function renderPlayer(){
   });
   $('#goCompare').onclick = ()=>{ mode='compare'; compare=[current]; showCmpSearch=true; renderPlayer(); syncHash(); };
 }
-function openPlayer(id){ current=id; compare=[id]; mode='card'; showTab('search'); renderPlayer(); syncHash(); window.scrollTo({top:0,behavior:'smooth'}); }
+function openPlayer(id){ if(id!==current) CARD.h = 0; current=id; compare=[id]; mode='card'; showTab('search'); renderPlayer(); syncHash(); window.scrollTo({top:0,behavior:'smooth'}); }
 
 // ---------- D. Comparison (up to 4 players) - replaces the player card ----------
 let showCmpSearch = false;

@@ -275,7 +275,10 @@ def main(out_dir, target_round=None):
             fut=fut, min=round(first['min'], 1), games=int(st.ngames.loc[pl]), games_team=gt,
             eligible=bool(gt >= MIN_GAMES and first['min'] >= MIN_EXP_MIN and bool(first.playing)),
             e={k: round(float(first['e_' + k]), 2) for k in K},
-            p_dd=round(float(first.p_dd), 3), p_td=round(float(first.p_td), 4))
+            p_dd=round(float(first.p_dd), 3), p_td=round(float(first.p_td), 4),
+            # the same breakdown for every projected round (player card: browse the coming rounds)
+            cmr=[dict(min=round(float(x['min']), 1), e={k: round(float(x['e_' + k]), 2) for k in K}, p_dd=round(float(x.p_dd), 3),
+                      p_td=round(float(x.p_td), 4)) if x.playing else None for _, x in E.iterrows()])
 
     # ---- out-of-sample backtest of this season (rounds 6+, each round uses earlier games only) ---
     hits_rows, bt_rows, resid = [], [], []

@@ -255,22 +255,24 @@ def main():
         mine = cur[(cur.player == key) & (cur.team == team)]
         known_cur = st is not None and key in st.pw.index
         old = next((x for x in past if key in x.pw.index), None)
-        fut = None; cmx = None; e0 = None; g0 = []
+        fut = None; cmx = None; e0 = None; g0 = []; gr = []   # gr: every projected round, game by game
         cmd = lambda E: dict(min=round(float(E['min']), 1), e={k: round(float(E['e_' + k]), 2) for k in C.K},
                              p_dd=round(float(E.p_dd), 3), p_td=round(float(E.p_td), 4))
         if known_cur or old is not None:
             src = st if known_cur else old
             fut = []; e0 = None
             for j, r in enumerate(rounds):
-                tot = 0.0
+                tot = 0.0; gr_r = []
                 for (o, hm, g) in fx[r].get(team, []):
                     e = src.project(key, ppos, o, hm, HF)
                     if not e: continue
                     E1 = C.fp_from(pd.DataFrame([dict(**e)])).iloc[0]; tot += float(E1.pred)
                     if j == 0 and e0 is None: e0 = E1
-                    if j == 0: g0.append(dict(game=str(g.game), opp=o, venue='Home' if hm else 'Away', date=g.utc.strftime('%Y-%m-%d'),
-                                              pred=round(float(E1.pred), 1), cm=cmd(E1)))
-                fut.append(round(tot, 1))
+                    gl = dict(game=str(g.game), opp=o, venue='Home' if hm else 'Away', date=g.utc.strftime('%Y-%m-%d'),
+                              pred=round(float(E1.pred), 1), cm=cmd(E1))
+                    if j == 0: g0.append(gl)
+                    gr_r.append(gl)
+                fut.append(round(tot, 1)); gr.append(gr_r)
             if e0 is not None: cmx = cmd(e0)
         gt = len(mine)
         ng = fx[rounds[0]].get(team, []) if rounds else []; nxt = ng[0] if ng else None
@@ -288,7 +290,7 @@ def main():
                             opp=nxt[0] if nxt else None, venue=('Home' if nxt[1] else 'Away') if nxt else None,
                             date=nxt[2].utc.strftime('%Y-%m-%d') if nxt else None, games_in_round=len(ng), ranked=reason is None, reason=reason,
                             fut=fut, price=int(p.price), s5id=int(p.s5id), s5pos=ppos, injured=bool(p.injured), out3=out3, cm=cmx,
-                            **({'g0': g0} if len(g0) > 1 else {})))
+                            **({'g0': g0} if len(g0) > 1 else {}), **({'gr': gr} if gr else {})))
     try:
         ph = photos(allbox, [x['raw'] for x in players])
         for x in players:

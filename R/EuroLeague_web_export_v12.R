@@ -279,6 +279,7 @@ export_euroleague_web <- function(output_dir, site_dir, template_file,
     cmx <- if (!is.null(CM)) CM$players[[key]] else NULL
     p$fut <- if (!is.null(cmx)) as.numeric(unlist(cmx$fut)) else future_fp(j, a$Team, a$Position, a$AvgPIR)
     if (!is.null(cmx)) p$cm <- list(min=cmx$min, e=cmx$e, p_dd=cmx$p_dd, p_td=cmx$p_td)
+    if (!is.null(cmx) && !is.null(cmx$cmr)) p$cmr <- cmx$cmr   # breakdown per projected round (NULL = no game)
     if (!is.null(cmx) && !is.null(cmx$h2h)) p$h2h <- cmx$h2h      # history vs the next opponent (5 seasons)
     if (!is.null(prices)) {
       q <- which(prices$raw == a$Player & prices$team == a$Team)[1]
