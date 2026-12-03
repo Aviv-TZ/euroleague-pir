@@ -134,6 +134,23 @@ if '--diag' in sys.argv:   # 1 request: which bookmakers price one upcoming fixt
         print(f'  {bk}: {len(v.get("markets") or {})} markets, spreads {ms.count("spreads")}, moneyline {ms.count("moneyline")}')
     sys.exit(0)
 
+if '--books' in sys.argv:   # every bookmaker's closing spread for this season's finished games (price history is free)
+    fn = os.path.join(D, 'lines.csv')
+    with open(fn) as fh: rows = [r for r in csv.DictReader(fh) if r['start'] >= '2026-09-01']
+    out = []
+    for i, r in enumerate(rows):
+        H = call('historical-odds', wait=5.5, fixtureId=r['fixtureId'], bookmakers=','.join(BOOKS))
+        for bk in BOOKS:
+            c = closing({'bookmakers': {bk: ((H or {}).get('bookmakers') or {}).get(bk)}} if H else None, r['start'])
+            if c and c.get('margin') is not None:
+                out.append(dict(fixtureId=r['fixtureId'], league=r['league'], start=r['start'], team1=r['team1'], team2=r['team2'], book=bk,
+                                margin=c['margin'], total=c.get('total')))
+        if (i + 1) % 25 == 0: print(f'  {i + 1}/{len(rows)}', flush=True)
+    with open(os.path.join(D, 'books.csv'), 'w', newline='') as fh:
+        w = csv.DictWriter(fh, fieldnames=['fixtureId', 'league', 'start', 'team1', 'team2', 'book', 'margin', 'total']); w.writeheader(); w.writerows(out)
+    from collections import Counter
+    print('books:', len(rows), 'games,', dict(Counter(x['book'] for x in out)), flush=True); sys.exit(0)
+
 if '--upcoming' in sys.argv:
     upcoming_lines(); sys.exit(0)
 
