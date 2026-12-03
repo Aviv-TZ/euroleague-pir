@@ -2580,6 +2580,10 @@ function compareTable(ps){
     h += row('דירוג', p=>mm(p,m.k,'rank'), {best:'min',d:0});
     h += row('<b>פנטזי צפוי</b>', p=>mm(p,m.k,'pir'), {best:'max',d:1});
     h += row('טווח פנטזי (80%)', p=>p.ranked&&p.m[m.k].lo!=null?`${f(p.m[m.k].lo,1)} – ${f(p.m[m.k].hi,1)}`:'–');
+    // averages over the coming rounds (a double round in the Israeli league counts as one round)
+    for(const n of [3,5]){ const RO = FUT0||[]; if(RO.length<n) continue;
+      h += row(`צפי ממוצע ${n} מחזורים <small class="note">(${RO[0]}–${RO[n-1]})</small>`,
+               p=>p.ranked&&p.fut&&p.fut.length>=n ? p.fut.slice(0,n).reduce((s,v)=>s+v,0)/n : null, {best:'max',d:1}); }
     if(!ps.some(p=>p.cm)){
     h += row('בסיס פנטזי', p=>mm(p,m.k,'base'), {best:'max',d:2});
     h += row('פקטור יריבה', p=>mm(p,m.k,'matchup'), {best:'max',d:4});
