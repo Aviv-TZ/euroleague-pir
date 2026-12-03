@@ -2,7 +2,7 @@ Downloading games from official EuroLeague API, season E2026
 Games returned: 380 / API total: 380
 First game fields: id, identifier, gameCode, season, group, phaseType, round, roundAlias, roundName, played, date, confirmedDate, confirmedHour, localTimeZone, localDate, utcDate, local, road, audience, audienceConfirmed, socialFeed, operationsCode, referee1, referee2, referee3, referee4, venue, isNeutralVenue, gameStatus, winner
 Candidate games: 140
-Roster records available: 982
+Roster records available: 988
 First valid box score fields: local, road
 Game 139 local: 12 players; opponent=Zalgiris Kaunas; section fields=coach,players,team,total
 Game 139 road: 12 players; opponent=Real Madrid; section fields=coach,players,team,total
