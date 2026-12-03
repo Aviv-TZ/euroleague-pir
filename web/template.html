@@ -2273,22 +2273,28 @@ function makeSearch(container, placeholder, onPick, getExclude){
 }
 
 // ---------- Search by position(s) and max price ----------
-const vfm = p => p.price ? p.m[1].pir / p.price : 0;   // value for money: projected points per 1M
+// projection averaged over the next FILT.H rounds (a double round in the Israeli league counts as one round, its sum)
+const favg = p => { const a = (p.fut||[]).slice(0, FILT.H); return a.length ? a.reduce((s,v)=>s+v,0)/a.length : p.m[1].pir; };
+const vfm = p => p.price ? favg(p) / p.price : 0;   // value for money: projected points per 1M
 const PMAX = Math.max(5, ...P.filter(p=>p.price!=null).map(p=>Math.ceil(p.price)));   // the dearest player on the fantasy site (17 EuroLeague, 18 Winner League)
-const FILT = {pos:new Set(['Guard','Forward','Center']), max:PMAX, injured:true, sort:'pir'};   // sort: pir | vfm | price
+const FILT = {pos:new Set(['Guard','Forward','Center']), max:PMAX, injured:true, sort:'pir', H:1};   // sort: pir | vfm | price
 function renderFilter(){
   const box = $('#filterView'); if(!box) return;
   const posHe = {Guard:'גארד', Forward:'פורוורד', Center:'סנטר'};
   const list = P.filter(p=>p.ranked && p.price!=null && FILT.pos.has(p.s5pos||p.pos) && p.price<=FILT.max &&
                            !(FILT.injured && (p.injured || p.out3)))
-                .sort(FILT.sort==='vfm' ? (a,b)=>vfm(b)-vfm(a) || b.m[1].pir-a.m[1].pir
-                    : FILT.sort==='price' ? (a,b)=>a.price-b.price || b.m[1].pir-a.m[1].pir
-                    : FILT.sort==='own' ? (a,b)=>(ownPct(b)??-1)-(ownPct(a)??-1) || b.m[1].pir-a.m[1].pir
-                    : (a,b)=>b.m[1].pir-a.m[1].pir);
+                .sort(FILT.sort==='vfm' ? (a,b)=>vfm(b)-vfm(a) || favg(b)-favg(a)
+                    : FILT.sort==='price' ? (a,b)=>a.price-b.price || favg(b)-favg(a)
+                    : FILT.sort==='own' ? (a,b)=>(ownPct(b)??-1)-(ownPct(a)??-1) || favg(b)-favg(a)
+                    : (a,b)=>favg(b)-favg(a));
+  const HM = Math.max(1, (FUT0||[]).length), RO = FUT0||[];
+  if(FILT.H > HM) FILT.H = HM;
   const head = `<div class="fctl">
       <div class="seg" id="fPos">${Object.entries(posHe).map(([k,h])=>`<button data-p="${k}" class="${FILT.pos.has(k)?'on':''}">${h}</button>`).join('')}</div>
       <label>עד מחיר: <b id="fMaxLbl">${f(FILT.max,0)}M</b>
         <input type="range" id="fMax" min="5" max="${PMAX}" step="1" value="${FILT.max}"></label>
+      ${HM>1?`<label>ממוצע צפי ל-<b id="fHLbl">${FILT.H===1?'מחזור אחד':FILT.H+' מחזורים'}</b> <small class="note" id="fHR">(${RO[0]}${FILT.H>1?'–'+RO[FILT.H-1]:''})</small>
+        <input type="range" id="fH" min="1" max="${HM}" step="1" value="${FILT.H}"></label>`:''}
       <label class="chk"><input type="checkbox" id="fInj" ${FILT.injured?'checked':''}> בלי פצועים / מי שלא שיחק ב-3 האחרונים</label>
       <span class="note">${list.length} שחקנים · לחיצה על מחיר / צפי / נק׳ למיליון / אחזקה ממיינת</span></div>`;
   // phones: position and opponent move into the player's second line, so the row fits without scrolling
@@ -2298,12 +2304,12 @@ function renderFilter(){
       <td class="col-mh"><span class="tag">${posHe[p.s5pos||p.pos]}</span></td>
       <td class="col-mh">${oppText(p)}</td>
       <td class="num">${f(p.price,0)}M</td>
-      <td class="num"><b class="m2c">${f(p.m[1].pir,1)}</b></td>
+      <td class="num"><b class="m2c">${f(favg(p),1)}</b></td>
       <td class="num">${f(vfm(p),2)}</td>
       <td class="num">${ownTxt(p)||'–'}</td></tr>`).join('');
   box.innerHTML = `<details class="card filt" ${box.dataset.open==='1'?'open':''}><summary><h2>חיפוש לפי עמדה ומחיר</h2></summary>
     ${head}
-    ${list.length?`<div class="scroll"><table><thead><tr><th>#</th><th>שחקן</th><th class="col-mh">עמדה</th><th class="col-mh">יריבה</th>${[['price','מחיר','מחיר'],['pir','פנטזי צפוי','צפי'],['vfm','נק׳ למיליון','נק׳ ל-1M'],['own','אחזקה','אחז׳']].map(([k,l,sh])=>`<th class="num fsort ${FILT.sort===k?'on':''}" data-s="${k}" title="מיון">${FILT.sort===k?'▼ ':''}<span class="tl">${l}</span><span class="ts">${sh}</span></th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>
+    ${list.length?`<div class="scroll"><table><thead><tr><th>#</th><th>שחקן</th><th class="col-mh">עמדה</th><th class="col-mh">יריבה</th>${[['price','מחיר','מחיר'],['pir',FILT.H>1?`צפי ממוצע ${FILT.H} מחזורים`:'פנטזי צפוי','צפי'],['vfm','נק׳ למיליון','נק׳ ל-1M'],['own','אחזקה','אחז׳']].map(([k,l,sh])=>`<th class="num fsort ${FILT.sort===k?'on':''}" data-s="${k}" title="מיון">${FILT.sort===k?'▼ ':''}<span class="tl">${l}</span><span class="ts">${sh}</span></th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>
     ${list.length>60?'<p class="note">מוצגים 60 הראשונים</p>':''}`:'<div class="empty">אין שחקנים שעומדים בסינון</div>'}
   </details>`;
   const d = $('details.filt', box); d.ontoggle = ()=>{ box.dataset.open = d.open?'1':'0'; };
@@ -2313,6 +2319,9 @@ function renderFilter(){
   sl.oninput = ()=>{ $('#fMaxLbl').textContent = f(+sl.value,0)+'M'; };
   sl.onchange = ()=>{ FILT.max = +sl.value; renderFilter(); };
   $('#fInj', box).onchange = e=>{ FILT.injured = e.target.checked; renderFilter(); };
+  const hs = $('#fH', box);
+  if(hs){ hs.oninput = ()=>{ const v = +hs.value; $('#fHLbl').textContent = v===1?'מחזור אחד':v+' מחזורים'; $('#fHR').textContent = `(${RO[0]}${v>1?'–'+RO[v-1]:''})`; };
+          hs.onchange = ()=>{ FILT.H = +hs.value; renderFilter(); }; }
   box.querySelectorAll('th.fsort').forEach(th=>th.onclick=()=>{ FILT.sort = th.dataset.s; renderFilter(); });
   box.querySelectorAll('.pl').forEach(el=>el.onclick=()=>openPlayer(+el.dataset.id));
 }
