@@ -1176,6 +1176,7 @@ const NEXT = {data:null, map:new Map(), cmap:new Map()};
 const NR = () => (M.next_round||0) + 1;
 const nextOf = p => NEXT.data ? NEXT.map.get(p.raw+'||'+p.team) : null;
 const coachFpN = (c, h=0, off=0) => { if(!off) return coachFp(c,h);
+  { const r = roundsFrom(off)[h]; if(c && c.lineVal && c.lineVal[r]!=null) return c.lineVal[r]; }   // a betting line for that game
   const q = NEXT.data && NEXT.cmap.get(c.s5id); const a = q ? q.fut : (c.fut||[]).slice(1); return (a && a[h]!=null) ? a[h] : 0; };
 const rankedN = p => { const q = nextOf(p); return q ? !!q.ranked : !!p.ranked; };
 const roundsFrom = off => off ? (NEXT.data ? NEXT.data.fut_rounds : FUT0.slice(1)) : FUT0;
@@ -1220,18 +1221,26 @@ async function loadCoachLines(){
   const near = (a, b) => Math.abs(Date.parse(a) - Date.parse(b)) < 2*86400e3;
   const lineFor = (team, opp, utc) => { const l = L.find(x=>((x.home===team && x.away===opp) || (x.away===team && x.home===opp)) && (!utc || near(x.start, utc)));
     return l ? (l.home===team ? l.margin_home : -l.margin_home) : null; };
-  const fx = D.fixtures || [], r0 = M.next_round;
+  // every projected round, not only the coming one: a game with a line takes the line's projection
+  const fx = D.fixtures || [], RO = [...new Set([...(FUT0||[]), ...((NEXT.data&&NEXT.data.fut_rounds)||[])])];
+  const sch = ((LIVE.data && LIVE.data.schedule) || []).filter(g=>g.status!=='final');
   let n = 0;
   (D.coaches||[]).forEach(c=>{
-    const games = c.games0 || fx.filter(f=>f.round===r0 && (f.home===c.team || f.away===c.team)).map(f=>({home:f.home, away:f.away, utc:f.utc, ours:null}));
-    if(!games.length || !c.fut) return;
-    let tot = 0, used = [], ok = true;
-    games.forEach(g=>{ const opp = g.home===c.team ? g.away : g.home, m = lineFor(c.team, opp, g.utc);
-      if(m!=null){ tot += exp(m); used.push(m); } else if(g.ours!=null){ tot += g.ours; } else if(games.length===1){ ok = false; } else ok = false; });
-    if(!used.length || !ok) return;
-    c.fut0_ours = c.fut0_ours ?? c.fut[0]; c.fut[0] = Math.round(tot*10)/10; n++;
-    c.lineTxt = 'ליין ' + used.map(m=>`<bdi dir="ltr">${m>0?'+':''}${f(m,1)}</bdi>`).join(', ');
-    c.lineOpps = games.map(g=>g.home===c.team ? g.away : g.home);   // the line belongs to these games only
+    if(!c.fut) return;
+    c.futOurs = c.futOurs || [...c.fut]; c.fut = [...c.futOurs]; c.lineVal = {}; c.lineByOpp = {};
+    RO.forEach(r=>{
+      const h = (FUT0||[]).indexOf(r);
+      const games = (r===M.next_round && c.games0) ? c.games0
+        : (r===M.next_round ? fx : sch).filter(f=>f.round===r && (f.home===c.team || f.away===c.team)).map(f=>({home:f.home, away:f.away, utc:f.utc, ours:null}));
+      if(!games.length) return;
+      let tot = 0, used = 0, ok = true;
+      games.forEach(g=>{ const opp = g.home===c.team ? g.away : g.home, m = lineFor(c.team, opp, g.utc);
+        if(m!=null){ tot += exp(m); used++; c.lineByOpp[opp] = 'ליין ' + `<bdi dir="ltr">${m>0?'+':''}${f(m,1)}</bdi>`; }
+        else if(g.ours!=null) tot += g.ours; else ok = false; });   // a double round needs every game's value
+      if(!used || !ok) return;
+      const v = Math.round(tot*10)/10; c.lineVal[r] = v; if(h>=0) c.fut[h] = v; n++;
+    });
+    c.lineTxt = c.lineByOpp[c.opp] || null;
   });
   if(n) renderAll();
 }
@@ -1260,8 +1269,8 @@ function coachCard(c, fp, extra='', foot='', noAct=false){
           ? `<div class="cph logo" data-coachimg="${esc(cc.raw||'')}" style="background-image:url('${esc(cc.logo)}')"></div>`
           : `<div class="cph ini" data-coachimg="${esc(cc.raw||'')}">🧑‍💼</div>`; })()}<div class="cname">${esc(c.he||c.name||c.raw||'')}</div>
       <div class="cvs">${coachOpp((()=>{ const d = (D.coaches||[]).find(x=>x.s5id===c.s5id)||c;
-        const same = d.lineTxt && (d.lineOpps||[]).includes(c.opp);   // a card for another round (simulator, next round) shows no line
-        return Object.assign({}, c, {lineTxt: same ? d.lineTxt : null}); })())}</div><div class="cmeta">מאמן · <bdi>${f(c.price,0)}M</bdi>${ownTxt(c)?` · <bdi>${ownTxt(c)}</bdi> אחזקה`:''}</div>${noAct?'':coachActualTag(c)}${foot}</div>`;
+        // the line of the game this card is about (any projected round); none when that game has no line yet
+        return Object.assign({}, c, {lineTxt: (d.lineByOpp||{})[c.opp] || null}); })())}</div><div class="cmeta">מאמן · <bdi>${f(c.price,0)}M</bdi>${ownTxt(c)?` · <bdi>${ownTxt(c)}</bdi> אחזקה`:''}</div>${noAct?'':coachActualTag(c)}${foot}</div>`;
 }
 
 // fixed coach photos (take precedence over the logo and the Wikipedia search)
@@ -2632,7 +2641,7 @@ function renderAll(){
 updateSubline(); renderTops(); renderAbsences(); renderFixtures(); renderOpp(); renderFdr(); renderBuilder(); renderSquad(); renderMyTeam(); readHash(); renderPlayer();
 { const sv = mtSaved(); if(sv.name && location.protocol!=='file:') mtLookup(sv.name, sv.id || null); }
 setInterval(()=>{ if(MT.data && MT.data.team && !MT.loading) mtLookup(MT.data.team.name, MT.data.team.userId, true); }, 15*60e3);
-if(SITE.live) loadLive().then(()=>{ pollDirect(); loadNext(); loadPrev(); renderOwnMoves(); }); loadOwn(); loadInjuries();
+if(SITE.live) loadLive().then(async ()=>{ pollDirect(); const nx = loadNext(); loadPrev(); renderOwnMoves(); loadCoachLines(); await nx; loadCoachLines(); });   // lines for later rounds need the schedule loadOwn(); loadInjuries();
 setInterval(loadOwn, 10*60e3); setInterval(loadInjuries, 30*60e3);
 setInterval(loadNext, 30*60e3);
 window.addEventListener('hashchange', ()=>{ readHash(); renderPlayer(); });

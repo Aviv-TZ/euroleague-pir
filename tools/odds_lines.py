@@ -64,12 +64,17 @@ def upcoming_lines(only=None, pre=None):
     wl = json.load(open(os.path.join(ROOT, 'docs', 'winner', 'data.json')))
     # the bookmakers list a game only in its last days: ask (1 request) only for a league with a game in the next 3 days
     import calendar
-    soon = lambda D: any(0 < (calendar.timegm(time.strptime(f['utc'][:19], '%Y-%m-%dT%H:%M:%S')) - time.time()) < 3 * 86400
-                         for f in D.get('fixtures') or [] if f.get('utc'))
+    # any game in the next 3 days, from the whole schedule (live.json), not only the projected round's fixtures
+    def soon(D, live):
+        try:
+            with open(os.path.join(ROOT, live)) as fh: S = json.load(fh).get('schedule') or []
+        except Exception: S = []
+        return any(0 < (calendar.timegm(time.strptime(f['utc'][:19], '%Y-%m-%dT%H:%M:%S')) - time.time()) < 3 * 86400
+                   for f in (D.get('fixtures') or []) + S if f.get('utc'))
     R = []
-    for lg, LD in (('euroleague', el), ('israel', wl)):
+    for lg, LD, LV in (('euroleague', el, 'docs/live.json'), ('israel', wl, 'docs/winner/live.json')):
         if only and lg not in only: continue
-        if not soon(LD) and '--any' not in sys.argv: print(f'{lg}: no game in the next 3 days, not asked', flush=True); continue
+        if not soon(LD, LV) and '--any' not in sys.argv: print(f'{lg}: no game in the next 3 days, not asked', flush=True); continue
         for bk in ('pinnacle', '1xbet'):   # 'pinnacle' (the whole-tournament call does not know 'pinnacle+30'); 1xbet opens games days earlier
             x = call('odds-by-tournaments', wait=1.2, tournamentIds=str(LEAGUES[lg]), bookmaker=bk)
             if isinstance(x, dict): x = x.get('data') or []
