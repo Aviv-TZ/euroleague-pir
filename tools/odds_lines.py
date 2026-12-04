@@ -56,7 +56,7 @@ def closing(H, start):
             return r
     return None
 
-def upcoming_lines():
+def upcoming_lines(only=None, pre=None):
     """Current point spread of every upcoming fixture of both leagues (one request: one bookmaker, both tournaments),
     written in the sites' own team names: docs/coach_lines.json {league: [{home, away, start, margin_home}]}."""
     import re, unicodedata
@@ -68,6 +68,7 @@ def upcoming_lines():
                          for f in D.get('fixtures') or [] if f.get('utc'))
     R = []
     for lg, LD in (('euroleague', el), ('israel', wl)):
+        if only and lg not in only: continue
         if not soon(LD) and '--any' not in sys.argv: print(f'{lg}: no game in the next 3 days, not asked', flush=True); continue
         for bk in ('pinnacle', '1xbet'):   # 'pinnacle' (the whole-tournament call does not know 'pinnacle+30'); 1xbet opens games days earlier
             x = call('odds-by-tournaments', wait=1.2, tournamentIds=str(LEAGUES[lg]), bookmaker=bk)
@@ -121,6 +122,7 @@ def upcoming_lines():
     for k in ('euroleague', 'winner'):
         have = {(x['home'], x['away']) for x in out[k]}
         out[k] += [x for x in old.get(k) or [] if (x['home'], x['away']) not in have and str(x.get('start', ''))[:19] > nowz]
+    out['pre_deadline'] = {**(old.get('pre_deadline') or {}), **(pre or {})}   # last round each league was asked for before its deadline
     out['updated_utc'] = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
     with open(os.path.join(ROOT, 'docs', 'coach_lines.json'), 'w', encoding='utf-8') as fh: json.dump(out, fh, ensure_ascii=False)
     print('upcoming lines:', {k: len(v) for k, v in out.items() if k != 'updated_utc'}, '| fixtures answered', len(R), 'named', sum(1 for f in R if f.get('participant1Name') or f.get('fixtureId') in UP), flush=True)
@@ -150,6 +152,26 @@ if '--books' in sys.argv:   # every bookmaker's closing spread for this season's
         w = csv.DictWriter(fh, fieldnames=['fixtureId', 'league', 'start', 'team1', 'team2', 'book', 'margin', 'total']); w.writeheader(); w.writerows(out)
     from collections import Counter
     print('books:', len(rows), 'games,', dict(Counter(x['book'] for x in out)), flush=True); sys.exit(0)
+
+if '--predeadline' in sys.argv:
+    # the transfer deadline is 30 minutes before a round's first game: ask once, an hour before it (90 minutes before the tip).
+    # Run every 15 minutes; no request unless a league is in that slot and was not asked for this round yet.
+    import calendar
+    ts = lambda s: calendar.timegm(time.strptime(s[:19], '%Y-%m-%dT%H:%M:%S'))
+    try:
+        with open(os.path.join(ROOT, 'docs', 'coach_lines.json')) as fh: done = json.load(fh).get('pre_deadline') or {}
+    except Exception: done = {}
+    due, pre = [], {}
+    for lg, f in (('euroleague', 'docs/data.json'), ('israel', 'docs/winner/data.json')):
+        Dd = json.load(open(os.path.join(ROOT, f))); R0 = Dd['meta'].get('next_round')
+        tips = [ts(x['utc']) for x in Dd.get('fixtures') or [] if x.get('utc') and x.get('round') == R0]
+        if not tips: continue
+        first = min(tips); left = (first - time.time()) / 60
+        key = f'{R0}@{time.strftime("%Y-%m-%dT%H:%M", time.gmtime(first))}'
+        print(f'{lg}: round {R0} first game in {left:.0f} min (deadline in {left - 30:.0f})', flush=True)
+        if 40 <= left <= 115 and done.get(lg) != key: due.append(lg); pre[lg] = key   # aim: 90 min before the tip; GitHub starts runs late
+    if not due: print('nothing due'); sys.exit(0)
+    upcoming_lines(only=set(due), pre=pre); sys.exit(0)
 
 if '--upcoming' in sys.argv:
     upcoming_lines(); sys.exit(0)
