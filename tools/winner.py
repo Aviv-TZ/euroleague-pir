@@ -389,6 +389,22 @@ def main():
     print(f'winner: round {R0}, {len(players)} players ({len(ranked)} ranked, {sum(1 for x in players if x["fut"] is None)} without a projection), '
           f'{len(coaches)} coaches, {time.time() - t0:.0f}s', flush=True)
 
+LSIDS = os.path.join(ROOT, 'cm', 'data', 'wl_livestats.json')
+def livestats_ids(games):
+    """{game id: live-stats id} for the round's games (read from the game page's LIVE link; kept in a file)"""
+    try:
+        with open(LSIDS) as fh: M = json.load(fh)
+    except Exception: M = {}
+    n = 0
+    for g in games:
+        if str(g['game']) in M or n >= 12: continue
+        s = get(f'https://basket.co.il/game-zone.asp?GameId={g["game"]}', text=True); n += 1; time.sleep(0.5)
+        m = re.search(r'livestats/game\.html\?game_id=(\d+)', s or '')
+        if m: M[str(g['game'])] = int(m.group(1))
+    if n:
+        with open(LSIDS, 'w') as fh: json.dump(M, fh, sort_keys=True, indent=0)
+    return M
+
 def write_live(sch, cur, R0, now, label):
     """live.json as on the EuroLeague site (no live feed: finished games of the coming round, schedule, difficulty)."""
     done = lambda g: g.utc < now - timedelta(hours=2.5) and int(g.game) in set(cur.game)
@@ -400,6 +416,11 @@ def write_live(sch, cur, R0, now, label):
              for _, g in sch.sort_values('utc').iterrows()
              if not ((g.fr is None or g.fr != g.fr) and g['round'] >= min(label.values()))]   # played before the fantasy game began, ahead of its round
     games = [x for x in sched if x['round'] == R0]
+    try:   # live box scores in the browser (through the Worker's /wlive) need each game's live-stats id
+        ls = livestats_ids([x for x in games if x['status'] != 'final'])
+        for x in sched:
+            if str(x['game']) in ls: x['lsid'] = ls[str(x['game'])]
+    except Exception as e: print('live-stats ids failed:', e, flush=True)
     # points this fantasy round: a team with two games that week gets both added up (only for the round's score;
     # the model itself always works game by game)
     rr = cur[cur.game.isin([int(x['game']) for x in games])].sort_values('utc' if 'utc' in cur else 'game')
@@ -434,7 +455,7 @@ def write_live(sch, cur, R0, now, label):
     live = dict(updated_utc=now.strftime('%Y-%m-%dT%H:%M:%SZ'), round=R0, finished_ids=[g['game'] for g in games if g['status'] == 'final'],
                 schedule=sched, round_finished=sum(g['status'] == 'final' for g in games), round_games=len(games), n_played=len(actual),
                 games=games, actual=actual, next_game=nxt, fdr=fdr,
-                by_game=[dict(raw=x.player, team=x.team, game=str(x.game), pir=int(x.fp)) for _, x in rr.iterrows()],
+                by_game=[dict(raw=x.player, team=x.team, game=str(x.game), pir=int(x.fp), min=round(float(x['min']), 1)) for _, x in rr.iterrows()],
                 past_games=past_games)
     with open(os.path.join(OUT, 'live.json'), 'w', encoding='utf-8') as fh: json.dump(live, fh, ensure_ascii=False, separators=(',', ':'))
 

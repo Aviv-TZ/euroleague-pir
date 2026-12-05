@@ -497,6 +497,22 @@ function rebuildLive(){
   if(!L || (M.next_round && L.round!==M.next_round)) { LIVE.nPlayed=LIVE.nFinal=0; return; }
   LIVE.round = L.round; LIVE.roundDone = L.round_finished>=L.round_games;
   let rows = (L.actual||[]).map(a=>({...a, asof:L.updated_utc}));
+  if(SITE.league==='winner' && L.by_game){
+    // Israeli league: game by game (finished games from the server, games on now from the Worker), then summed per
+    // player for the round (a team can play twice in a fantasy round)
+    const done = new Set((L.games||[]).filter(g=>g.status==='final').map(g=>String(g.game)));
+    const per = L.by_game.filter(a=>done.has(String(a.game))).map(a=>({...a, status:'final', asof:L.updated_utc}));
+    LIVE.direct.forEach((v,g)=>{ if(!per.some(a=>String(a.game)===String(g))) per.push(...v); });
+    const agg = new Map();
+    per.forEach(a=>{ const k = a.raw+'|'+a.team, o = agg.get(k);
+      if(!o) agg.set(k, {...a, games:1});
+      else { o.pir += a.pir; o.min = Math.round(((o.min||0)+(a.min||0))*10)/10; o.games++; if(a.status==='live'){ o.status='live'; o.game=a.game; o.opp=a.opp; o.asof=a.asof; } } });
+    rows = [...agg.values()];
+    rows.sort((a,b)=>b.pir-a.pir); rows.forEach(a=>{ a.rank = 1+rows.filter(b=>b.pir>a.pir).length; });
+    LIVE.nPlayed = rows.length; LIVE.nFinal = rows.filter(a=>a.status==='final').length;
+    rows.forEach(a=>LIVE.map.set(akey(a.raw,a.team),a)); LIVE.rows = rows; LIVE.perGame = per;
+    return;
+  }
   // live rows fetched directly from the API in the browser replace the server's live rows
   if(LIVE.direct.size){
     rows = rows.filter(a=>a.status==='final' || !LIVE.direct.has(String(a.game)));
@@ -590,6 +606,31 @@ async function pollDirect(){
 }
 setInterval(loadLive, 5*60e3);
 setInterval(pollDirect, 60e3);
+// Israeli league: live box scores through the Worker (/wlive, public basket.co.il live stats), every minute while a game is on
+const wkey = s => String(s||'').replace(/[\s'"`׳״\-\.]/g, '');   // the same name key as tools/winner.py
+const fpW = p => { const reb = p.oreb+p.dreb, tens = [p.pts,reb,p.ast,p.stl,p.blk].filter(x=>x>=10).length;
+  return p.pts+2*reb+2*p.ast+3*p.stl+3*p.blk+p.fd-2*p.to-p.f-p.miss+(tens>=3?20:tens>=2?10:0); };
+async function pollWinner(){
+  if(SITE.league!=='winner' || !LIVE.data || location.protocol==='file:') return;
+  const now = Date.now();
+  const games = (LIVE.data.games||[]).filter(g=>g.status!=='final' && g.utc && now >= Date.parse(g.utc)-5*60e3 && now <= Date.parse(g.utc)+3*3600e3);
+  if(!games.length) return;
+  let changed = false;
+  for(const g of games){
+    try{
+      const r = await fetch(`${WORKER}/wlive?${g.lsid ? 'game='+g.lsid : 'gid='+g.game}`); if(!r.ok) continue;
+      const b = await r.json(); if(!b || b.error || (!b.home.length && !b.away.length)) continue;
+      const rows = [];
+      for(const [side,team,opp] of [['home',g.home,g.away],['away',g.away,g.home]])
+        for(const p of b[side]||[]) rows.push({raw:wkey(p.name), team, opp, game:String(g.game), pir:fpW(p), min:Math.round(p.sec/6)/10, status:'live', asof:b.asof||new Date().toISOString()});
+      g.hs = b.hs; g.as = b.as; g.status = 'live';   // stays live until the server's update closes it
+      g.clock = b.finished ? 'הסתיים' : b.quarter ? `רבע ${b.quarter}${b.clock?` · ${b.clock.m}:${String(b.clock.s).padStart(2,'0')}`:''}` : '';
+      LIVE.direct.set(String(g.game), rows); changed = true;
+    }catch(e){}
+  }
+  if(changed){ rebuildLive(); renderAll(); }
+}
+setInterval(pollWinner, 60e3);
 
 // ---------- A. Top 15 ----------
 function actualCell(p, k){
@@ -738,11 +779,11 @@ function gameMid(g){
   const i = gameInfo(g), st = gameStatus(g);
   const sc = i.hs!=null && i.as!=null ? `<b>${i.as} – ${i.hs}</b>` : '';   // LTR: away (left) – home (right)
   if(st==='final') return sc+'סיום';
-  if(st==='live') return sc+'<span class="badge live"><i></i>LIVE</span>';
+  if(st==='live') return sc+'<span class="badge live"><i></i>LIVE</span>'+(i.clock?`<small class="note">${esc(i.clock)}</small>`:'');
   return (g.utc?`<b>${timeFmt.format(new Date(g.utc))}</b>`:'')+'בית · חוץ';
 }
 function leaders(game, team){   // actual top fantasy points in this game for this team (ties: all of them)
-  const bg = LIVE.data && LIVE.data.by_game;   // Winner League: a team can play twice in a round - this game's points only
+  const bg = LIVE.perGame || (LIVE.data && LIVE.data.by_game);   // Winner League: a team can play twice in a round - this game's points only
   const rows = (bg || LIVE.rows || []).filter(a=>String(a.game)===String(game) && a.team===team);
   if(!rows.length) return null;
   const top = Math.max(...rows.map(a=>a.pir));
@@ -2642,7 +2683,9 @@ function renderAll(){
 updateSubline(); renderTops(); renderAbsences(); renderFixtures(); renderOpp(); renderFdr(); renderBuilder(); renderSquad(); renderMyTeam(); readHash(); renderPlayer();
 { const sv = mtSaved(); if(sv.name && location.protocol!=='file:') mtLookup(sv.name, sv.id || null); }
 setInterval(()=>{ if(MT.data && MT.data.team && !MT.loading) mtLookup(MT.data.team.name, MT.data.team.userId, true); }, 15*60e3);
-if(SITE.live) loadLive().then(async ()=>{ pollDirect(); const nx = loadNext(); loadPrev(); renderOwnMoves(); loadCoachLines(); await nx; loadCoachLines(); });   // lines for later rounds need the schedule loadOwn(); loadInjuries();
+// lines for later rounds need the schedule (loadCoachLines again once live.json / next.json are in)
+if(SITE.live) loadLive().then(async ()=>{ pollDirect(); pollWinner(); const nx = loadNext(); loadPrev(); renderOwnMoves(); loadCoachLines(); await nx; loadCoachLines(); });
+loadOwn(); loadInjuries();
 setInterval(loadOwn, 10*60e3); setInterval(loadInjuries, 30*60e3);
 setInterval(loadNext, 30*60e3);
 window.addEventListener('hashchange', ()=>{ readHash(); renderPlayer(); });

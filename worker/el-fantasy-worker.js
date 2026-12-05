@@ -4,6 +4,7 @@
 //   /lookup?name=<team name>   → rank, league size, scores and the squad (sanitised, no personal data)
 //   /lookup?userId=<id>        → same, when several teams share a name
 //   every endpoint takes &league=winner for the Israeli basketball league game (same login, same API)
+//   /wlive?gid=<league game id> or ?game=<live stats id> → Israeli league live box score (public basket.co.il live stats, no login)
 // Private endpoint (for setup checks only, needs DEBUG_KEY):
 //   /debug?key=<DEBUG_KEY>&name=<team name>
 //
@@ -221,6 +222,45 @@ export default {
         if (++sWindowCount > MAX_SEARCHES_PER_MIN) return json({ error: 'busy' }, 429);
         const teams = teamsOf(await leaguePage(env, 0, q, lg)).slice(0, 12).map(teamInfo);
         const res = json({ league: lg, teams }, 200, { 'Cache-Control': 'public, max-age=900' });
+        ctx.waitUntil(caches.default.put(key, res.clone()));
+        return res;
+      }
+      if (url.pathname === '/wlive') {     // Israeli league live box score (public data, basket.co.il live stats), trimmed, cached 20 s
+        let id = url.searchParams.get('game') || '';
+        const gid = url.searchParams.get('gid') || '';   // or the league site's game id: its LIVE link gives the live-stats id
+        if (!id && /^\d{1,7}$/.test(gid)) {
+          const lk = new Request(url.origin + '/wlive-id?gid=' + gid);
+          const c = await caches.default.match(lk);
+          if (c) id = (await c.json()).id || '';
+          else {
+            const page = await fetch(`https://basket.co.il/game-zone.asp?GameId=${gid}`, { headers: { 'User-Agent': BASEH['User-Agent'] } }).then(r => r.text()).catch(() => '');
+            const m = page.match(/livestats\/game\.html\?game_id=(\d+)/);
+            id = m ? m[1] : '';
+            ctx.waitUntil(caches.default.put(lk, json({ id }, 200, { 'Cache-Control': `public, max-age=${id ? 86400 : 300}` })));
+          }
+          if (!id) return json({ error: 'no live stats yet' }, 404);
+        }
+        if (!/^\d{1,7}$/.test(id)) return json({ error: 'bad game' }, 400);
+        const key = new Request(url.origin + '/wlive?game=' + id);   // cached per live-stats id
+        const hit = await caches.default.match(key); if (hit) return hit;
+        const r = await fetch(`https://basket.co.il/livestats/data/game-${id}.json?w=${Math.floor(Date.now() / 10000)}`,
+                              { headers: { 'User-Agent': BASEH['User-Agent'], Accept: 'application/json' } });
+        if (!r.ok) return json({ error: 'upstream ' + r.status }, 502);
+        const d = JSON.parse((await r.text()).replace(/^\uFEFF/, ''));
+        const gi = d.gameInfo || {}, box = d.boxscore || {}, bg = box.gameInfo || {};
+        const n = v => { const x = +v; return isFinite(x) ? x : 0; };
+        const secs = m => { const [a, b] = String(m || '0:0').split(':'); return n(a) * 60 + n(b); };
+        const side = s => {
+          const names = new Map(((gi[s + 'Team'] || {}).players || []).map(p => [String(p.id), `${p.firstNameLocal || ''} ${p.lastNameLocal || ''}`.trim()]));
+          return (((box[s + 'Team'] || {}).players) || []).filter(p => secs(p.minutes) > 0).map(p => ({
+            name: names.get(String(p.playerId)) || '', sec: secs(p.minutes), pts: n(p.points), oreb: n(p.reb_o), dreb: n(p.reb_d), ast: n(p.ast),
+            stl: n(p.stl), blk: n(p.blk), to: n(p.to), f: n(p.f), fd: n(p.f_drawn),
+            miss: n(p.fg_2mis) + n(p.fg_3mis) + n(p.ft_mis), on: !!p.onCourt }));
+        };
+        const out = { game: id, asof: d.timestamp || null, finished: !!gi.gameFinished, quarter: gi.currentQuarter ?? null,
+                      clock: gi.currentQuarterTime || null, hs: n(bg.homeScore), as: n(bg.awayScore),
+                      home: side('home'), away: side('away') };
+        const res = json(out, 200, { 'Cache-Control': 'public, max-age=20' });
         ctx.waitUntil(caches.default.put(key, res.clone()));
         return res;
       }
