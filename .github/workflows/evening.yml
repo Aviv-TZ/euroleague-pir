@@ -1,0 +1,75 @@
+name: Game evening runner
+
+# GitHub often skips scheduled runs on busy evenings. This run starts once in the afternoon and stays awake while
+# tonight's games are on: it rebuilds the Winner page while a game is on and until each finished game shows as final,
+# and asks for the betting lines an hour before a deadline. Near GitHub's 6-hour limit it starts the next run itself.
+on:
+  schedule:
+    - cron: '11 11,13,15,17,19 * * *'     # several chances to start (only one runs at a time)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  evening:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - name: Only one evening run at a time
+        id: guard
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # a run older than 5h20m is handing over to this one: it does not count
+          since=$(date -u -d '-320 minutes' +%Y-%m-%dT%H:%M:%SZ)
+          n=$(gh api "repos/${{ github.repository }}/actions/workflows/evening.yml/runs?status=in_progress" --jq "[.workflow_runs[] | select(.id != ${{ github.run_id }} and .run_started_at > \"$since\")] | length")
+          echo "other runs in progress: $n"
+          echo "skip=$([ "$n" -gt 0 ] && echo 1 || echo 0)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        if: steps.guard.outputs.skip == '0'
+      - name: Cache the league site's game pages
+        if: steps.guard.outputs.skip == '0'
+        uses: actions/cache@v4
+        with:
+          path: cm/.wl_cache
+          key: wlcache-${{ github.run_id }}
+          restore-keys: wlcache-
+      - name: Python packages
+        if: steps.guard.outputs.skip == '0'
+        run: python3 -m pip install --user --quiet pandas numpy
+      - name: Stay awake through tonight's games
+        if: steps.guard.outputs.skip == '0'
+        env:
+          ODDSPAPI_KEY: ${{ secrets.ODDSPAPI_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name  "el-bot"
+          git config user.email "el-bot@users.noreply.github.com"
+          publish() {
+            git add docs/winner docs/coach_lines.json cm/data/wl_photos.json $(ls cm/data/wl_livestats.json 2>/dev/null)
+            if git diff --cached --quiet; then echo "Nothing new"; return 0; fi
+            git commit -q -m "$1 $(date -u +%Y-%m-%dT%H:%MZ)"
+            for i in 1 2 3 4; do
+              if git pull -q --rebase -X theirs origin main && git push -q; then echo "Published"; return 0; fi
+              git rebase --abort 2>/dev/null || true; sleep $((5 * i))
+            done
+            echo "Publish failed"; git reset -q --hard origin/main || true
+          }
+          START=$(date +%s)
+          while true; do
+            git pull -q --rebase -X theirs origin main || { git rebase --abort 2>/dev/null; git reset -q --hard origin/main; } || true
+            python3 tools/odds_lines.py --predeadline || true; publish "Betting lines"
+            S=$(python3 tools/evening.py); echo "$(date -u +%H:%M) $S"
+            case "$S" in
+              done) break ;;
+              winner) python3 tools/winner.py || true; publish "Winner League page" ;;
+              wait*) W=${S#wait }; sleep "$W" ;;
+            esac
+            if [ $(( $(date +%s) - START )) -gt 19800 ]; then   # 5.5 hours: hand over to a new run
+              echo "handing over to a new run"
+              gh api -X POST "repos/${{ github.repository }}/actions/workflows/evening.yml/dispatches" -f ref=main || true
+              break
+            fi
+          done
