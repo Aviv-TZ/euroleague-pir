@@ -622,8 +622,11 @@ async function pollWinner(){
       const r = await fetch(`${WORKER}/wlive?${g.lsid ? 'game='+g.lsid : 'gid='+g.game}`); if(!r.ok) continue;
       const b = await r.json(); if(!b || b.error || (!b.home.length && !b.away.length)) continue;
       const rows = [];
+      // the live feed's spelling can differ from ours (ו/וו, י/יי): match on a key without doubled letters
+      const loose = s => wkey(s).replace(/וו/g,'ו').replace(/יי/g,'י');
+      const ours = new Map(P.map(q=>[loose(q.raw)+'|'+q.team, q.raw]));
       for(const [side,team,opp] of [['home',g.home,g.away],['away',g.away,g.home]])
-        for(const p of b[side]||[]) rows.push({raw:wkey(p.name), team, opp, game:String(g.game), pir:fpW(p), min:Math.round(p.sec/6)/10, status:'live', asof:b.asof||new Date().toISOString()});
+        for(const p of b[side]||[]) rows.push({raw:ours.get(loose(p.name)+'|'+team) || wkey(p.name), team, opp, game:String(g.game), pir:fpW(p), min:Math.round(p.sec/6)/10, status:'live', asof:b.asof||new Date().toISOString()});
       g.hs = b.hs; g.as = b.as; g.status = 'live';   // stays live until the server's update closes it
       g.clock = b.finished ? 'הסתיים' : b.quarter ? `רבע ${b.quarter}${b.clock?` · ${b.clock.m}:${String(b.clock.s).padStart(2,'0')}`:''}` : '';
       LIVE.direct.set(String(g.game), rows); changed = true;
