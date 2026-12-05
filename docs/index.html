@@ -614,7 +614,8 @@ const fpW = p => { const reb = p.oreb+p.dreb, tens = [p.pts,reb,p.ast,p.stl,p.bl
 async function pollWinner(){
   if(SITE.league!=='winner' || !LIVE.data || location.protocol==='file:') return;
   const now = Date.now();
-  const games = (LIVE.data.games||[]).filter(g=>g.status!=='final' && g.utc && now >= Date.parse(g.utc)-5*60e3 && now <= Date.parse(g.utc)+3*3600e3);
+  // until the server's update closes the game (GitHub sometimes skips the evening runs): up to 12 hours after the tip
+  const games = (LIVE.data.games||[]).filter(g=>g.status!=='final' && g.utc && now >= Date.parse(g.utc)-5*60e3 && now <= Date.parse(g.utc)+12*3600e3);
   if(!games.length) return;
   let changed = false;
   for(const g of games){
