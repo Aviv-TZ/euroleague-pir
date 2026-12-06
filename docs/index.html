@@ -467,9 +467,16 @@ new MutationObserver(()=>tidyHints()).observe(document.querySelector('main'), {c
 if(SITE.league==='winner'){ const a = document.getElementById('leagueSwitch'); if(a){ a.href = '../'; a.textContent = 'לעבור ליורוליג ›'; } }
 if(!SITE.myteam){ document.querySelectorAll('nav button[data-tab="myteam"], #tab-myteam').forEach(el=>el.remove()); }
 // ---------- tabs ----------
+// My Team's recommendations and simulator are heavy: computed only while that tab is open (not in the background on load)
+const mtActive = () => { const s = document.getElementById('tab-myteam'); return !!(s && s.classList.contains('on')); };
+// the five / full-squad solvers take seconds: they run only while the five tab is open
+const buildActive = () => { const s = document.getElementById('tab-build'); return !!(s && s.classList.contains('on')); };
+const renderBuild = () => { if(buildActive()){ renderBuilder(); renderSquad(); } };
 function showTab(t){
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
   document.querySelectorAll('section.tab').forEach(s=>s.classList.toggle('on',s.id==='tab-'+t));
+  if(t==='build') setTimeout(()=>{ renderBuilder(); renderSquad(); }, 0);
+  try{ if(t==='myteam' && MT.sq){ if(MT.deferred){ MT.deferred = false; setTimeout(mtCompute, 0); } else setTimeout(renderMyTeam, 0); } }catch(e){}   // MT not set up yet on the first call
   const ab = document.querySelector('nav button.on'); if(ab && ab.scrollIntoView) ab.scrollIntoView({block:'nearest', inline:'nearest'});
 }
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{showTab(b.dataset.tab); syncHash();});
@@ -1248,7 +1255,7 @@ async function loadNext(){
   NEXT.data = j;
   NEXT.map = new Map((j.players||[]).map(q=>[q.raw+'||'+q.team, q]));
   NEXT.cmap = new Map((j.coaches||[]).map(q=>[q.s5id, q]));
-  renderBuilder(); renderSquad(); if(MT.sq && MT.off) mtCompute();
+  renderBuild(); if(MT.sq && MT.off && mtActive()) mtCompute();
 }
 const coachOpp = c => c && c.opp ? vsTxt(c.venue, c.opp) + (c.lineTxt ? ` <small class="note" title="צפי המאמן מחושב מהליין של סוכנויות ההימורים">${c.lineTxt}</small>` : '') : '';
 // Coaches: when the bookmakers' point spread for a coming game is known (docs/coach_lines.json, refreshed 3 times a day),
@@ -1637,7 +1644,8 @@ function recommend(sq, coach, bank, H, mode='auto', ctx={}){
       // an incoming player may be of another position, as long as the squad still has a legal lineup (checked below)
       const cand = [];
       if(mustIn.length > nPl) continue;
-      for(const q of POS3) cand.push(...pool.filter(x=>!must.has(x.s5id) && x.pos===q && x.price<=money && (club[x.team]||0)<2).sort((a,b)=>b.tot-a.tot).slice(0,8));
+      // 4 players out (the 9-transfer bonus, the game's first window): fewer candidates per position, or the search freezes a phone
+      for(const q of POS3) cand.push(...pool.filter(x=>!must.has(x.s5id) && x.pos===q && x.price<=money && (club[x.team]||0)<2).sort((a,b)=>b.tot-a.tot).slice(0, nPl>=4 ? 5 : 8));
       const coachCand = coachOut ? coachPool.filter(c=>c.price<=money && (club[c.team]||0)<2).sort((a,b)=>b.tot-a.tot).slice(0,6) : [null];
       const keepTot = keep.reduce((s,x)=>s+x.tot,0);
       for(const nc of coachCand){
@@ -1700,7 +1708,7 @@ async function mtLookup(name, userId, quiet=false){
                 free: new Set(open ? (j.removed||[]) : []), bonuses: j.bonuses||[],
                 boost: (on(1)||on(3)||on(4)) ? {tc:on(1), dc:on(3), bench:on(4)} : null, subsOn: on(2)};
       MT.bank = 100 - MT.sq.reduce((s,x)=>s+x.price,0) - (MT.coach?MT.coach.price:0);
-      await mtCompute();
+      if(mtActive()) await mtCompute(); else MT.deferred = true;
     }
   }catch(e){ if(!quiet) MT.err = String(e.message||e); }
   MT.loading = false; renderMyTeam();
@@ -2169,6 +2177,7 @@ function simRender(){
 }
 function renderMyTeam(){
   const box = $('#myTeamView'); if(!box) return;
+  if(MT.sq && !mtActive()) return;   // the team's page (simulator included) is drawn when its tab is opened
   let saved = ''; try{ saved = localStorage.getItem(LSK('my_team'))||''; }catch(e){}
   const RO = roundsFrom(MT.off||0), rr = h => RO[h]!=null ? RO[h] : '';
   const rr0 = h => FUT0[h]!=null ? FUT0[h] : '';
@@ -2682,14 +2691,14 @@ $('#foot').innerHTML = SITE.league==='winner' ?
 
 makeSearch($('#mainSearch'),'חפש שחקן… (שם באנגלית/עברית או קבוצה)', p=>openPlayer(p.id), ()=>new Set());
 function renderAll(){
-  updateSubline(); renderTops(); renderFixtures(); renderOpp(); renderFdr(); renderBuilder(); renderSquad();
-  if(MT.sq && !MT.loading){ const ae0 = document.activeElement;
+  updateSubline(); renderTops(); renderFixtures(); renderOpp(); renderFdr(); renderBuild();
+  if(MT.sq && !MT.loading && mtActive()){ const ae0 = document.activeElement;
     if((dayDone()?1:0) !== (MT.off||0)) mtCompute();
     else if(!(ae0 && ae0.id==='mtName')) renderMyTeam(); }
   const ae = document.activeElement;   // do not rebuild the search area while the user is typing
   if(!(ae && ae.tagName==='INPUT' && $('#tab-search').contains(ae))) renderPlayer();
 }
-updateSubline(); renderTops(); renderAbsences(); renderFixtures(); renderOpp(); renderFdr(); renderBuilder(); renderSquad(); renderMyTeam(); readHash(); renderPlayer();
+updateSubline(); renderTops(); renderAbsences(); renderFixtures(); renderOpp(); renderFdr(); renderMyTeam(); readHash(); renderBuild(); renderPlayer();
 { const sv = mtSaved(); if(sv.name && location.protocol!=='file:') mtLookup(sv.name, sv.id || null); }
 setInterval(()=>{ if(MT.data && MT.data.team && !MT.loading) mtLookup(MT.data.team.name, MT.data.team.userId, true); }, 15*60e3);
 // lines for later rounds need the schedule (loadCoachLines again once live.json / next.json are in)

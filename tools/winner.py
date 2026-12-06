@@ -153,9 +153,16 @@ def fantasy_rounds(sch, S5):
             known[(nt(x['teamAName']), nt(x['teamBName']), day)] = x['roundId']
         time.sleep(0.15)
     ilday = lambda u: (u + timedelta(hours=2)).strftime('%Y-%m-%d')
+    # the fantasy site lists only games still to come: a game's round, once seen, is kept in a file
+    FRF = os.path.join(ROOT, 'cm', 'data', 'wl_fantasy_rounds.json')
+    try:
+        with open(FRF) as fh: saved = json.load(fh)
+    except Exception: saved = {}
     for i, g in sch.iterrows():
         k = known.get((g.home, g.away, ilday(g.utc))) or known.get((g.away, g.home, ilday(g.utc)))
-        if k: sch.at[i, 'fr'] = int(k)
+        if k: sch.at[i, 'fr'] = int(k); saved[str(g.game)] = int(k)
+        elif str(g.game) in saved: sch.at[i, 'fr'] = int(saved[str(g.game)])
+    with open(FRF, 'w') as fh: json.dump(saved, fh, sort_keys=True, indent=0)
     if not sch.fr.notna().any(): return sch.assign(fr=sch['round'], frl=sch['round'])
     # the rest: a league round goes to the fantasy round most of its known games are in; rounds after the known ones
     # follow one a week; a game far from the rest of its round (a postponed game) goes to the round played that week
