@@ -616,6 +616,12 @@ setInterval(loadLive, 5*60e3);
 setInterval(pollDirect, 60e3);
 // Israeli league: live box scores through the Worker (/wlive, public basket.co.il live stats), every minute while a game is on
 const wkey = s => String(s||'').replace(/[\s'"`׳״\-\.]/g, '');   // the same name key as tools/winner.py
+function edits(a, b){   // Levenshtein distance (short names only)
+  if(Math.abs(a.length-b.length) > 2) return 9;
+  let prev = Array.from({length:b.length+1}, (_,j)=>j);
+  for(let i=1;i<=a.length;i++){ const cur=[i]; for(let j=1;j<=b.length;j++) cur[j]=Math.min(prev[j]+1, cur[j-1]+1, prev[j-1]+(a[i-1]===b[j-1]?0:1)); prev=cur; }
+  return prev[b.length];
+}
 const fpW = p => { const reb = p.oreb+p.dreb, tens = [p.pts,reb,p.ast,p.stl,p.blk].filter(x=>x>=10).length;
   return p.pts+2*reb+2*p.ast+3*p.stl+3*p.blk+p.fd-2*p.to-p.f-p.miss+(tens>=3?20:tens>=2?10:0); };
 async function pollWinner(){
@@ -633,8 +639,12 @@ async function pollWinner(){
       // the live feed's spelling can differ from ours (ו/וו, י/יי): match on a key without doubled letters
       const loose = s => wkey(s).replace(/וו/g,'ו').replace(/יי/g,'י');
       const ours = new Map(P.map(q=>[loose(q.raw)+'|'+q.team, q.raw]));
+      // then the closest name in the same team, a letter or two apart (e.g. קינגס / קינגז)
+      const near = (name, team) => { const k = loose(name); let best = null, bd = 3;
+        P.forEach(q=>{ if(q.team!==team) return; const d = edits(k, loose(q.raw)); if(d < bd){ bd = d; best = q.raw; } });
+        return k.length >= 6 && bd <= 2 ? best : null; };
       for(const [side,team,opp] of [['home',g.home,g.away],['away',g.away,g.home]])
-        for(const p of b[side]||[]) rows.push({raw:ours.get(loose(p.name)+'|'+team) || wkey(p.name), team, opp, game:String(g.game), pir:fpW(p), min:Math.round(p.sec/6)/10, status:'live', asof:b.asof||new Date().toISOString()});
+        for(const p of b[side]||[]) rows.push({raw:ours.get(loose(p.name)+'|'+team) || near(p.name, team) || wkey(p.name), team, opp, game:String(g.game), pir:fpW(p), min:Math.round(p.sec/6)/10, status:'live', asof:b.asof||new Date().toISOString()});
       g.hs = b.hs; g.as = b.as; g.status = 'live';   // stays live until the server's update closes it
       g.clock = b.finished ? 'הסתיים' : b.quarter ? `רבע ${b.quarter}${b.clock?` · ${b.clock.m}:${String(b.clock.s).padStart(2,'0')}`:''}` : '';
       LIVE.direct.set(String(g.game), rows); changed = true;
