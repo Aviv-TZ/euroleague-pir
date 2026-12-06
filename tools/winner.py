@@ -455,7 +455,7 @@ def write_live(sch, cur, R0, now, label):
     live = dict(updated_utc=now.strftime('%Y-%m-%dT%H:%M:%SZ'), round=R0, finished_ids=[g['game'] for g in games if g['status'] == 'final'],
                 schedule=sched, round_finished=sum(g['status'] == 'final' for g in games), round_games=len(games), n_played=len(actual),
                 games=games, actual=actual, next_game=nxt, fdr=fdr,
-                by_game=[dict(raw=x.player, team=x.team, game=str(x.game), pir=int(x.fp), min=round(float(x['min']), 1)) for _, x in rr.iterrows()],
+                by_game=[dict(raw=x.player, team=x.team, opp=x.opp, game=str(x.game), pir=int(x.fp), min=round(float(x['min']), 1)) for _, x in rr.iterrows()],
                 past_games=past_games)
     with open(os.path.join(OUT, 'live.json'), 'w', encoding='utf-8') as fh: json.dump(live, fh, ensure_ascii=False, separators=(',', ':'))
 

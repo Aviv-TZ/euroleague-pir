@@ -475,8 +475,8 @@ function showTab(t){
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{showTab(b.dataset.tab); syncHash();});
 
 function actualTag(p){ const a=getActual(p); if(!a) return '';
-  return a.status==='live' ? ` <span class="badge live sm" title="LIVE – פנטזי בפועל עד עכשיו"><i></i>${f(a.pir,0)}</span>`
-                           : ` <span class="badge final sm" title="שוחק – פנטזי בפועל">✓ ${f(a.pir,0)}</span>`; }
+  return a.status==='live' ? ` <span class="badge live sm" title="LIVE – פנטזי בפועל עד עכשיו"><i></i><bdi dir="ltr">${f(a.pir,0)}</bdi></span>`
+                           : ` <span class="badge final sm" title="שוחק – פנטזי בפועל">✓ <bdi dir="ltr">${f(a.pir,0)}</bdi></span>`; }
 const TSHORT = {'Besiktas Fuzul Istanbul':'Besiktas','Anadolu Efes Istanbul':'Efes','Armani Olimpia Milan':'Milan','Besiktas Istanbul':'Besiktas','Crvena Zvezda Meridianbet Belgrade':'Zvezda',
   'Dubai Basketball':'Dubai','FC Barcelona':'Barcelona','FC Bayern Munich':'Bayern','Fenerbahce Tarfin Istanbul':'Fenerbahce','Hapoel IBI Tel Aviv':'Hapoel TA',
   'Kosner Baskonia Vitoria-Gasteiz':'Baskonia','LDLC ASVEL Villeurbanne':'ASVEL','Maccabi Rapyd Tel Aviv':'Maccabi TA','Olympiacos Piraeus':'Olympiacos',
@@ -507,7 +507,8 @@ function rebuildLive(){
     const agg = new Map();
     per.forEach(a=>{ const k = a.raw+'|'+a.team, o = agg.get(k);
       if(!o) agg.set(k, {...a, games:1});
-      else { o.pir += a.pir; o.min = Math.round(((o.min||0)+(a.min||0))*10)/10; o.games++; if(a.status==='live'){ o.status='live'; o.game=a.game; o.opp=a.opp; o.asof=a.asof; } } });
+      else { o.pir += a.pir; o.min = Math.round(((o.min||0)+(a.min||0))*10)/10; o.games++; o.opp = [o.opp, a.opp].filter(Boolean).join(' + ');
+             if(a.status==='live'){ o.status='live'; o.game=a.game; o.asof=a.asof; } } });
     rows = [...agg.values()];
     rows.sort((a,b)=>b.pir-a.pir); rows.forEach(a=>{ a.rank = 1+rows.filter(b=>b.pir>a.pir).length; });
     LIVE.nPlayed = rows.length; LIVE.nFinal = rows.filter(a=>a.status==='final').length;
@@ -643,7 +644,7 @@ function actualCell(p, k){
   const pr = p.m[k], d = a.rank - pr.rank, dv = a.pir - pr.pir;
   const dTxt = d===0 ? 'בדיוק' : (d>0 ? `▼${d}` : `▲${-d}`);
   return `<td class="num act ${a.status}">
-    <span class="badge ${a.status} sm">${a.status==='live'?'<i></i>':'✓ '}${f(a.pir,0)}</span>
+    <span class="badge ${a.status} sm">${a.status==='live'?'<i></i>':'✓ '}<bdi dir="ltr">${f(a.pir,0)}</bdi></span>
     <small>מקום ${a.rank} <span class="${d>0?'down':d<0?'up':''}" title="הפרש מקומות מול הדירוג החזוי">(${dTxt})</span> · <bdi dir="ltr">${dv>=0?'+':''}${f(dv,0)}</bdi></small></td>`;
 }
 // Regulars who are out (injured on the fantasy site, or missed the team's last 2+ games): a heads-up only - the healthy
@@ -736,7 +737,7 @@ function actualTopTable(){
       <tbody>${rows.map(a=>{ const p = byRaw.get(akey(a.raw,a.team)), m = predOf(a, p), n = nextOfTeam(a.team);
         return `<tr><td class="rk">${a.place}</td>
           <td class="pl" ${p?`data-id="${p.id}"`:''}><b>${esc(p?p.name:fmtRaw(a.raw))}</b><small>${tName(a.team)}${p?` · ${p.pos_he}`:''}${p&&ownTxt(p)?` · ${ownTxt(p)} אחזקה`:''}</small></td>
-          <td class="num act ${a.status}"><span class="badge ${a.status} sm">${a.status==='live'?'<i></i>':'✓ '}${f(a.pir,0)}</span><small>${f(a.min,0)} דק'</small></td>
+          <td class="num act ${a.status}"><span class="badge ${a.status} sm">${a.status==='live'?'<i></i>':'✓ '}<bdi dir="ltr">${f(a.pir,0)}</bdi></span><small>${f(a.min,0)} דק'</small></td>
           <td class="num">${m?`${f(m.pir,1)}<small class="note" style="display:block">מקום ${m.rank}</small>`:'<small class="note">לא דורג</small>'}</td>
           <td>${n?`${vsTxt(n.venue, n.vs, true)}<small class="note" style="display:block">מחזור ${n.round}</small>`:a.status==='live'?'<small class="note">משחק עכשיו</small>':'–'}</td></tr>`; }).join('')}</tbody>
     </table></div>${more?`<div class="note" style="margin-top:6px">ועוד ${more} ${more===1?'שחקן':'שחקנים'} עם ${f(cut,0)} נקודות (שוויון במקום ${rows[rows.length-1].place})</div>`:''}</div>`;
@@ -824,7 +825,7 @@ function renderFixtures(){
     if(ld){
       const names = ld.ps.map(a=>{ const p=byRaw.get(akey(a.raw,a.team));
         return p ? `<span class="pl" data-id="${p.id}">${esc(p.name)}</span>` : esc(fmtRaw(a.raw)); }).join(', ');
-      sub = `<small class="${ld.live?'lead-live':'lead-final'}">${ld.live?'מוביל עכשיו':'מוביל בפועל'}: ${names} (${f(ld.pir,0)})</small>`;
+      sub = `<small class="${ld.live?'lead-live':'lead-final'}">${ld.live?'מוביל עכשיו':'מוביל בפועל'}: ${names} (<bdi dir="ltr">${f(ld.pir,0)}</bdi>)</small>`;
     } else if(st==='scheduled' && isPred && topOf(t, g.game)){ const tp=topOf(t, g.game);
       sub = `<small>מוביל צפוי: <span class="pl" data-id="${tp.id}">${esc(tp.name)}</span> (${f(gPred(tp, g.game),1)})</small>`; }
     const gi = gameInfo(g);
@@ -1776,7 +1777,7 @@ function roundState(){
 function gapFoot(act, live, pred, withAct=true){
   if(act==null) return '';
   const d = act - pred, sg = v => `<bdi dir="ltr">${v>0.05?'+':''}${f(v,1)}</bdi>`;
-  const badge = withAct ? (live ? `<span class="badge live sm"><i></i>LIVE ${f(act,0)}</span>` : `<span class="badge final sm">✓ ${f(act,0)}</span>`) : '';
+  const badge = withAct ? (live ? `<span class="badge live sm"><i></i>LIVE <bdi dir="ltr">${f(act,0)}</bdi></span>` : `<span class="badge final sm">✓ <bdi dir="ltr">${f(act,0)}</bdi></span>`) : '';
   return `<div class="cact">${badge}<small class="${d>0.05?'gup':d<-0.05?'gdn':''}">פער ${sg(d)}</small></div>`;
 }
 function siteSquad(){
@@ -2445,14 +2446,17 @@ function componentsTable(p, m){
   </table>`;
 }
 function actualBanner(p){
-  const a = getActual(p); if(!a) return '';
+  const a0 = getActual(p); if(!a0) return '';
+  const opps = a0.opp ? a0.opp : (()=>{ const gs = ((LIVE.data&&LIVE.data.games)||[]).filter(g=>(g.home===p.team||g.away===p.team) && (g.status==='final'||g.status==='live'));
+    return gs.map(g=>g.home===p.team?g.away:g.home).join(' + '); })();
+  const a = {...a0, opp: a0.games>1 && opps ? opps + ` (${a0.games} משחקים)` : opps};
   const n = LIVE.nPlayed;
   const rk = a.rank!=null ? ` · דירוג ${a.rank} מתוך ${n} ${LIVE.roundDone?'ששיחקו במחזור':'ששיחקו עד כה במחזור'}` : '';
   if(a.status==='live') return `<div class="actual live"><span class="badge live"><i></i>LIVE</span>
-     <span>משחק עכשיו נגד <b>${esc(a.opp)}</b> · פנטזי <b>${f(a.pir,0)}</b> · ${f(a.min,1)} דק'${rk}</span>
+     <span>משחק עכשיו נגד <b>${esc(a.opp)}</b> · פנטזי <b><bdi dir="ltr">${f(a.pir,0)}</bdi></b> · ${f(a.min,1)} דק'${rk}</span>
      <small>נתונים חיים מתוך המשחק (עודכן ${a.asof?timeFmt.format(new Date(a.asof)):''}) – לא חיזוי</small></div>`;
   return `<div class="actual final"><span class="badge final">✓ שוחק</span>
-     <span>שיחק נגד <b>${esc(a.opp)}</b> · פנטזי בפועל <b>${f(a.pir,0)}</b> · ${f(a.min,1)} דק'${rk}</span>
+     <span>שיחק נגד <b>${esc(a.opp)}</b> · פנטזי בפועל <b><bdi dir="ltr">${f(a.pir,0)}</bdi></b> · ${f(a.min,1)} דק'${rk}</span>
      <small>תוצאת אמת של המשחק במחזור ${LIVE.round} – לא חיזוי</small></div>`;
 }
 // history vs the next opponent (last 5 seasons, all competitions phases): averages vs his overall average
