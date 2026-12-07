@@ -566,8 +566,15 @@ async function loadLive(){
     const j = canonTeams([a, b].filter(x=>x && x.updated_utc).sort((x,y)=>y.updated_utc.localeCompare(x.updated_utc))[0]);
     if(!j) return;
     if(LIVE.data && j.updated_utc===LIVE.data.updated_utc) return;
-    LIVE.data = j; rebuildLive(); renderAll();
+    LIVE.data = j; applyWG(); rebuildLive(); renderAll();
   }catch(e){}
+}
+// Winner scores read in the browser (pollWinner): a newer live.json from the server does not have them until it closes
+// the game, so keep putting them back - otherwise the score (and the coaches' live points) vanish until the next poll
+const WG = new Map();
+function applyWG(){
+  (LIVE.data && LIVE.data.games || []).forEach(g=>{ const w = WG.get(String(g.game));
+    if(w && g.status!=='final') Object.assign(g, w); });
 }
 // Best effort: if the EuroLeague API allows browser requests, read games in progress every minute.
 const API = 'https://api-live.euroleague.net/v2/competitions/E/seasons/E2026/games/';
@@ -647,6 +654,7 @@ async function pollWinner(){
         for(const p of b[side]||[]) rows.push({raw:ours.get(loose(p.name)+'|'+team) || near(p.name, team) || wkey(p.name), team, opp, game:String(g.game), pir:fpW(p), min:Math.round(p.sec/6)/10, status:'live', asof:b.asof||new Date().toISOString()});
       g.hs = b.hs; g.as = b.as; g.status = 'live';   // stays live until the server's update closes it
       g.clock = b.finished ? 'הסתיים' : b.quarter ? `רבע ${b.quarter}${b.clock?` · ${b.clock.m}:${String(b.clock.s).padStart(2,'0')}`:''}` : '';
+      WG.set(String(g.game), {hs:g.hs, as:g.as, status:g.status, clock:g.clock});
       LIVE.direct.set(String(g.game), rows); changed = true;
     }catch(e){}
   }
