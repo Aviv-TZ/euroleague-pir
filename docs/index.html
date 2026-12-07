@@ -111,9 +111,9 @@ tbody tr:hover{background:var(--panel2)}
 .note{color:var(--muted);font-size:12.5px;line-height:1.6}
 .warn{background:#ff6b6b18;border:1px solid #ff6b6b55;border-radius:10px;padding:10px 12px;margin-top:12px}
 /* opponents */
-.opp-t th{cursor:pointer;user-select:none}
-.opp-t th.sorted{color:var(--accent)}
-.opp-t th.sorted:after{content:attr(data-dir);margin-inline-start:4px}
+.opp-t th,th.simth{cursor:pointer;user-select:none}
+.opp-t th.sorted,th.simth.sorted{color:var(--accent)}
+.opp-t th.sorted:after,th.simth.sorted:after{content:attr(data-dir);margin-inline-start:4px}
 .opp-t td.num,.opp-t th.num{text-align:center}
 .opp-t td.cell{cursor:pointer;font-weight:600}
 .opp-t td.cell:hover,.opp-t td.cell.on{outline:2px solid var(--accent);outline-offset:-2px}
@@ -2089,12 +2089,11 @@ function simRender(){
     if(cur.edited) luBtns.push(`<button class="btn ghost sm" data-luauto="1">↺ ביטול שינויי ההרכב במחזור ${cur.r}</button>`);
     picker = `<div class="card simpick" style="margin-top:12px;background:var(--panel2)">
       ${luBtns.length?`<div class="phead"><h3>הרכב במחזור ${cur.r}: ${esc(pk.name)} ${onBench?'(בספסל)':pk.isCoach?'':'(בחמישייה)'}</h3></div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">${luBtns.join('')}</div>`:''}
-      <div class="phead"><h3>החלפה במחזור ${cur.r}: ${esc(pk.name)} <small>(${ph[pk.pos]}, ${f(pk.price,0)}M, צפי ${cur.r}: ${f(pk.fps[h],1)} · ${cur.r}–${RO[RO.length-1]}: ${f(rest(pk),1)})</small></h3><button class="btn ghost sm" id="simClose">סגור</button></div>
+      <div class="phead"><h3>החלפה במחזור ${cur.r}: ${esc(pk.name)} <small>(${ph[pk.pos]}, ${f(pk.price,0)}M, צפי ${cur.r}: ${f(pk.fps[h],1)} · סה״כ ${cur.r}–${RO[RO.length-1]}: ${f(rest(pk),1)})</small></h3><button class="btn ghost sm" id="simClose">סגור</button></div>
       <div class="note">תקציב לשחקן המחליף: עד <bdi dir="ltr">${f(money,0)}M</bdi> · ${nleft>0?`נשארו ${nleft} חילופים במחזור הזה`:'<b style="color:#c0262d">לא נשארו חילופים במחזור הזה</b>'}${undo?` · <button class="btn ghost sm" id="simUndo">להחזיר את ${esc(undo.o.name)}</button>`:''}</div>
       <div class="fctl" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0">
-        <input id="simQ" type="search" placeholder="חיפוש שם / קבוצה" value="${esc(SIM.q)}" style="flex:1;min-width:150px">
-        <div class="seg" id="simSort"><button data-s="round" class="${SIM.sort==='round'?'on':''}">צפי מחזור ${cur.r}</button><button data-s="rest" class="${SIM.sort==='rest'?'on':''}">צפי ${cur.r}–${RO[RO.length-1]}</button><button data-s="price" class="${SIM.sort==='price'?'on':''}">מחיר</button></div></div>
-      ${cand.length ? `<div class="scroll"><table><thead><tr><th>שחקן</th><th class="col-mh">יריבה</th><th class="num">מחיר</th><th class="num">צפי ${cur.r}</th><th class="num">צפי ${cur.r}–${RO[RO.length-1]}</th></tr></thead><tbody>
+        <input id="simQ" type="search" placeholder="חיפוש שם / קבוצה" value="${esc(SIM.q)}" style="flex:1;min-width:150px"></div>
+      ${cand.length ? `<div class="scroll"><table><thead><tr><th>שחקן</th><th class="col-mh">יריבה</th>${[['price','מחיר'],['round',`צפי ${cur.r}`],['rest',`סה״כ ${cur.r}–${RO[RO.length-1]}`]].map(([k,t])=>`<th class="num simth ${SIM.sort===k?'sorted':''}" data-s="${k}" data-dir="▼">${t}</th>`).join('')}</tr></thead><tbody>
         <tr style="background:rgba(232,163,23,.12)"><td><b>${esc(pk.name)}</b> <small>(הנוכחי)</small><small>${tName(pk.team)}${!pk.isCoach?' · '+ph[pk.pos]:''}</small></td>
           <td class="col-mh">${oT(pk)}</td><td class="num">${f(pk.price,0)}M</td><td class="num"><b>${f(pk.fps[h],1)}</b></td><td class="num">${f(rest(pk),1)}</td></tr>
         ${cand.map(x=>`<tr class="simc ${nleft>0?'':'dis'}" data-in="${x.s5id}" style="cursor:${nleft>0?'pointer':'not-allowed'}"><td class="pl"><b>${esc(x.name)}</b><small>${tName(x.team)}${!x.isCoach?' · '+ph[x.pos]:''}${x.p&&(x.p.injured||x.p.out3)?' · <b style="color:#c0262d">פצוע/לא משחק</b>':''}</small></td>
@@ -2178,7 +2177,7 @@ function simRender(){
   const cl = $('#simClose'); if(cl) cl.onclick = ()=>{ SIM.pick = null; simRender(); };
   const un = $('#simUndo'); if(un) un.onclick = ()=>{ const m = cur.done.find(x=>x.in===SIM.pick); if(m){ simMove(cur.r, m.in, m.out); SIM.pick = null; simRender(); } };
   const rs = $('#simReset'); if(rs) rs.onclick = ()=>{ if(confirm('למחוק את כל החילופים והבונוסים בסימולטור?')){ simSave({}); SIM.pick = null; simRender(); } };
-  box.querySelectorAll('#simSort button').forEach(b=>b.onclick=()=>{ SIM.sort = b.dataset.s; simRender(); });
+  box.querySelectorAll('th.simth').forEach(b=>b.onclick=()=>{ SIM.sort = b.dataset.s; simRender(); });
   const qi = $('#simQ'); if(qi) qi.oninput = ()=>{ SIM.q = qi.value; const pos = qi.selectionStart; simRender(); const n = $('#simQ'); n.focus(); n.setSelectionRange(pos,pos); };
   box.querySelectorAll('tr.simc[data-in]').forEach(tr=>tr.onclick=()=>{ if(tr.classList.contains('dis')) return;
     simMove(cur.r, SIM.pick, +tr.dataset.in); SIM.pick = null; simRender(); });
