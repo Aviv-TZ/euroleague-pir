@@ -591,17 +591,20 @@ function fpLine(st){
   const tens=[pts,reb,ast,stl,blk].filter(x=>x>=10).length;
   return pts+2*reb+2*ast+3*stl+3*blk+v('foulsReceived')-2*v('turnovers')-miss-(v('foulsCommited')||v('foulsCommitted'))+(tens>=3?20:tens>=2?10:0);
 }
-let directBlocked = false;
+let directFails = 0;
 async function pollDirect(){
-  if(directBlocked || !LIVE.data || SITE.league!=='euroleague') return;   // the EuroLeague's live feed only
+  if(directFails >= 3 || !LIVE.data || SITE.league!=='euroleague' || location.protocol==='file:') return;   // the EuroLeague's live feed only
   const now = Date.now();
+  // from the tip until the server's update closes the game (up to 6 hours)
   const games = (LIVE.data.games||[]).filter(g=>g.status!=='final' && g.utc &&
-    now >= Date.parse(g.utc) && now <= Date.parse(g.utc)+3.5*3600e3);
+    now >= Date.parse(g.utc)-5*60e3 && now <= Date.parse(g.utc)+6*3600e3);
   if(!games.length) return;
   let changed = false;
   for(const g of games){
     try{
-      const r = await fetch(API+g.game+'/stats'); if(!r.ok) continue;
+      // no-store: the feed sends max-age=7200, so a plain fetch could keep showing a 2-hour-old box score
+      const r = await fetch(API+g.game+'/stats', {cache:'no-store'});
+      directFails = 0; if(!r.ok) continue;
       let b = await r.json(); if(b.data && !b.local) b = b.data;
       const rows = [];
       for(const [side,team,opp] of [['local',g.home,g.away],['road',g.away,g.home]]){
@@ -614,12 +617,20 @@ async function pollDirect(){
           if(name && s>0 && isFinite(pir)) rows.push({raw:name, team, opp, game:g.game, pir, min:Math.round(s/6)/10, status:'live', asof:new Date().toISOString()});
         }
       }
-      if(rows.length){ LIVE.direct.set(String(g.game), rows); changed = true; }
-    }catch(e){ directBlocked = true; return; }   // CORS blocked - rely on live.json
+      if(!rows.length) continue;
+      LIVE.direct.set(String(g.game), rows); changed = true;
+      // the score (and so the coaches' live points) and the game minute, from the team totals (the game header has no CORS)
+      const tl = (b.local||{}).total, tr = (b.road||{}).total;
+      if(tl && tr && tl.points!=null && tr.points!=null){
+        const el = secs(tl.timePlayed);   // the team's time = the game time
+        g.hs = +tl.points; g.as = +tr.points; g.status = 'live';
+        g.clock = isFinite(el) && el>0 ? (el>2400 ? 'הארכה' : `דקה ${Math.min(40, Math.ceil(el/60))}`) : '';
+        WG.set(String(g.game), {hs:g.hs, as:g.as, status:g.status, clock:g.clock});
+      }
+    }catch(e){ directFails++; }   // three failures in a row (e.g. the feed stops allowing browsers) - rely on live.json
   }
   if(changed){ rebuildLive(); renderAll(); }
 }
-setInterval(loadLive, 5*60e3);
 setInterval(pollDirect, 60e3);
 // Israeli league: live box scores through the Worker (/wlive, public basket.co.il live stats), every minute while a game is on
 const wkey = s => String(s||'').replace(/[\s'"`׳״\-\.]/g, '');   // the same name key as tools/winner.py
@@ -1316,6 +1327,8 @@ async function loadCoachLines(){
   if(n) renderAll();
 }
 function erf(x){ const t = 1/(1+0.3275911*Math.abs(x)), y = 1-(((((1.061405429*t-1.453152027)*t)+1.421413741)*t-0.284496736)*t+0.254829592)*t*Math.exp(-x*x); return x>=0?y:-y; }
+// a bench player counts half his points, rounded up - per player (1 stays 1, 7 -> 4, -3 -> -1)
+const benchPts = v => v==null ? 0 : Math.ceil(v/2);
 // coach fantasy points from a score: win = 5 + margin, loss = -(5 + margin)
 const coachPtsFromScore = (own, opp) => own>opp ? 5+(own-opp) : own<opp ? -(5+(opp-own)) : 0;
 // the team's game in the current round (final or in progress) -> {pts, live, score}
@@ -1425,7 +1438,7 @@ function renderSquad(){
         ${(()=>{ if(BUILD.nx) return ''; const act = x => { const a = getActual(x.p); return a ? a.pir : null; };
           const bn = POS3.map(q=>r.bench[q]), got = [...r.starters, ...bn].filter(x=>act(x)!=null), ca = coachActual(r.coach.team);
           if(!got.length && !ca) return '';
-          const v = r.starters.reduce((s,x)=>s+(act(x)||0),0) + (act(cap)||0) + bn.reduce((s,x)=>s+(act(x)||0),0)/2 + (ca?ca.pts:0);
+          const v = r.starters.reduce((s,x)=>s+(act(x)||0),0) + (act(cap)||0) + bn.reduce((s,x)=>s+benchPts(act(x)),0) + (ca?ca.pts:0);
           return `<div><span>בפועל עד עכשיו (${got.length} מתוך 8 שיחקו${ca?' + מאמן':''})</span><b>${f(v,0)}</b><small>קפטן ×2, ספסל ½</small></div>`; })()}
         <div><span>קפטן מומלץ</span><b>${esc(cap.p.he||cap.p.name)}</b><small>${f(cap.fp,1)} ×2 = ${f(2*cap.fp,1)}</small></div>
         <div><span>ספסל (ניקוד מלא)</span><b>${f(bFp,1)}</b><small>נספר חצי: ${f(bFp/2,1)}</small></div>
