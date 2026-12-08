@@ -2034,7 +2034,10 @@ function simRecommend(cur, RO, C){
   const sq = cur.sq0.map(x=>({...x, pend: first ? !!x.pend : false}));
   const co = cur.coach0 ? {s5id:cur.coach0.s5id, price:cur.coach0.price, name:cur.coach0.name, team:cur.coach0.team, pend: first ? !!cur.coach0.pend : false} : null;
   const must = new Set(((simLoad().must||{})[cur.r])||[]);
-  return recommend(sq, co, cur.bank0, H, 'auto', {limit:simLimitFull(cur.r, cur.h, C), free: first ? W.free : new Set(), boost:cur.bo, off:MT.off||0, sh:cur.h, must});
+  // the coach choice for this round: auto / keep / a coach that must be in (saved per round)
+  let cm = String(((simLoad().coach||{})[cur.r]) || 'auto');
+  if(co && cm===String(co.s5id)) cm = 'keep';
+  return recommend(sq, co, cur.bank0, H, cm, {limit:simLimitFull(cur.r, cur.h, C), free: first ? W.free : new Set(), boost:cur.bo, off:MT.off||0, sh:cur.h, must});
 }
 function simCard(x, h, isCap, isVc, ot){
   const y = {...x, ot};
@@ -2066,7 +2069,7 @@ function simRender(){
   const co = cur.coach ? coachCard({...cur.coach.c, price:cur.coach.price, ...(oppAt(cur.coach.team, cur.r)||{opp:null})}, cur.coach.fps[h], '', '', true).replace('<div class="ccard coachcard">', `<div class="ccard coachcard" data-sim="${cur.coach.s5id}">`) : '';
   // suggested plans for this round (from the squad as it starts the round), computed after the first paint and kept until something changes
   const left = RO.length - h, Hs = Math.max(1, Math.min(SIM.H, left));
-  const rkey = JSON.stringify([cur.r, Hs, cur.sq0.map(x=>x.s5id), cur.coach0&&cur.coach0.s5id, cur.bank0, cur.bo, cur.limit, MT.off||0, (st.must||{})[cur.r]||[]]);
+  const rkey = JSON.stringify([cur.r, Hs, cur.sq0.map(x=>x.s5id), cur.coach0&&cur.coach0.s5id, cur.bank0, cur.bo, cur.limit, MT.off||0, (st.must||{})[cur.r]||[], (st.coach||{})[cur.r]||'auto']);
   if(SIM.recKey!==rkey){ SIM.rec = null; SIM.sel = 0;
     if(!SIM.busy){ SIM.busy = true; setTimeout(()=>{ try{ const rc = simRecommend(cur, RO, C), Hh = rc.H;
       // scored with your own lineup carried over, not the best one
@@ -2155,6 +2158,14 @@ function simRender(){
     <div class="phead" style="margin-top:16px"><h3>חילופים מומלצים למחזור ${cur.r}</h3>
       ${left>1?`<label class="hzl">להסתכל קדימה: <select id="simH">${Array.from({length:left},(_,i)=>i+1).map(k=>`<option value="${k}" ${k===Hs?'selected':''}>${k===1?`מחזור ${cur.r} בלבד`:`${k} מחזורים (${cur.r}–${RO[h+k-1]})`}</option>`).join('')}</select></label>`:''}</div>
     <div class="hint">3 התוכניות הטובות ביותר מהסגל כפי שהוא מתחיל את מחזור ${cur.r}${h?' (אחרי החילופים שעשית במחזורים הקודמים)':''}, עד ${simLimitFull(cur.r,h,C)} חילופים${cur.bo?' ועם הבונוס שסימנת':''}. "החל" מחליף את החילופים של מחזור ${cur.r} בתוכנית.</div>
+    ${(()=>{ // force a coach for this round's plans (as in My Team)
+      const cm = String((st.coach||{})[cur.r]||'auto'), c0 = cur.coach0, HH = Math.max(1, Math.min(Hs, RO.length - h));
+      const ct = c => { const it = coachItem(c, HH, MT.off||0, h); return it ? it.tot : 0; };
+      const lbl = HH>1 ? `${cur.r}–${RO[h+HH-1]}` : `${cur.r}`;
+      const c0d = c0 && (D.coaches||[]).find(x=>x.s5id===c0.s5id);
+      return `<label class="hzl">מאמן: <select id="simCoach"><option value="auto" ${cm==='auto'?'selected':''}>אוטומטי (גם החלפת מאמן)</option>
+        ${c0?`<option value="keep" ${cm==='keep'||cm===String(c0.s5id)?'selected':''}>להשאיר את ${esc(c0.name||'המאמן')}${c0d?` (${f(c0d.price,0)}M, צפי ${lbl} ${f(ct(c0d),1)})`:''}</option>`:''}
+        ${[...(D.coaches||[])].filter(c=>c.fut && (!c0 || c.s5id!==c0.s5id)).map(c=>[c, ct(c)]).sort((a,b)=>b[1]-a[1]).map(([c,v])=>`<option value="${c.s5id}" ${cm===String(c.s5id)?'selected':''}>להחליף ל-${esc(c.he||c.raw)} (${f(c.price,0)}M, צפי ${lbl} ${f(v,1)})</option>`).join('')}</select></label>`; })()}
     ${forcedBox('simForce', new Set((st.must||{})[cur.r]||[]), `חייבים להיות בסגל במחזור ${cur.r}:`, id=>{ const p=byS5.get(id); return p?(p.he||p.name):id; })}
     ${plansHtml}
     ${(()=>{ // who hurts this squad most in this round: popular players / coaches it does not have (ownership now x projection)
@@ -2172,6 +2183,8 @@ function simRender(){
   // events
   box.querySelectorAll('#simTabs button').forEach(b=>b.onclick=()=>{ SIM.r = +b.dataset.sr; SIM.pick = null; simRender(); });
   { // players that must be in this round's plans (saved with the simulator, per round)
+    const scs = box.querySelector('#simCoach');
+    if(scs) scs.onchange = ()=>{ const s = simLoad(); s.coach = {...(s.coach||{}), [cur.r]:scs.value}; if(scs.value==='auto') delete s.coach[cur.r]; simSave(s); simRender(); };
     const s0 = simLoad(), set = new Set(((s0.must||{})[cur.r])||[]);
     wireForced(box, 'simForce', set, ()=>{ const s = simLoad(); s.must = {...(s.must||{}), [cur.r]:[...set]}; if(!set.size) delete s.must[cur.r]; simSave(s); simRender(); },
                'הוסף שחקן שחייב להיות בסגל במחזור הזה…', p=>p.s5id);
