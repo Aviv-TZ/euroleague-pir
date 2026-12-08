@@ -1714,7 +1714,8 @@ async function mtLookup(name, userId, quiet=false){
     const q = userId ? `userId=${encodeURIComponent(userId)}&name=${encodeURIComponent(name||'')}` : `name=${encodeURIComponent(name)}`;
     const j = await (await fetch(`${WORKER}/lookup?${q}${WQ}`)).json();
     // a Worker that does not know the Israeli league yet answers with the EuroLeague team: never show that here
-    if(SITE.league==='winner' && (j.team || j.choose || j.suggestions) && j.league!=='winner') throw new Error('שירות הקבוצות עוד לא עודכן לליגת ווינר סל');
+    if(SITE.league==='winner' && j.team && j.league!=='winner')   // (a list of same-name teams carries no league; the team itself does)
+      throw new Error('שירות הקבוצות עוד לא עודכן לליגת ווינר סל');
     if(quiet && (j.error || !j.team)) return;
     if(j.error) throw new Error(j.error==='busy, try again in a minute' ? 'יותר מדי חיפושים כרגע, נסה שוב בעוד דקה' : j.error);
     MT.data = j;
@@ -1750,10 +1751,8 @@ function mtForget(){ try{ localStorage.removeItem(LSK('my_team')); localStorage.
   Object.assign(MT, {data:null, rec:null, sq:null, coach:null, err:null, q:''}); renderMyTeam(); }
 async function mtCompute(){
   MT.rec = null; renderMyTeam();
-  await new Promise(r=>setTimeout(r,30));   // paint first; the search can take a second or two
   MT.off = dayDone() ? 1 : 0;
   MT.H = Math.min(MT.H, Math.max(1, Math.min(5, roundsFrom(MT.off).length)));
-  MT.rec = recommend(MT.sq, MT.coach, MT.bank, MT.H, MT.coachMode, {...(MT.win||{}), off:MT.off, must:MT.must}); MT.sel = 0;
   renderMyTeam();
 }
 // 📌 on a My Team card: the player must be in every recommended plan (this visit only)
@@ -1765,19 +1764,6 @@ function mtCard(x, isCap, h, cls='', foot='', pin=false){
     <span class="cfp">${f(x.fps?x.fps[h]:0,1)}</span>${isCap?'<span class="ccap">C</span>':''}${ph}
     <div class="cname">${esc(x.name)}</div>
     ${x.ot?`<div class="cvs">${x.ot}</div>`:''}<div class="cmeta">${f(x.price,0)}M${p&&ownTxt(p)?' · '+ownTxt(p)+' אחזקה':''}${out?' · <b style="color:#c0262d">פצוע/לא משחק</b>':''}</div>${foot}${pin?mtPin(x):''}</div>`;
-}
-function mtCourt(sq, coach){
-  sq = sq.map(x=>({...x, ot: MT.off ? oppTxt(oppNR(x.team)) : (x.p ? oppShort(x.p) : '')}));
-  const bo = MT.win && MT.win.boost, lu = lineupAt(sq, 0, bo); if(!lu) return '';
-  const ci = coach ? coachItem(coach, 1, MT.off||0) : null;
-  const vcT = x => x===lu.vc ? mtCard(x,false,0,'','',true).replace('<span class="cfp">','<span class="ccap vc">VC</span><span class="cfp">') : mtCard(x, x===lu.cap, 0, '', '', true);
-  const row = pos => lu.starters.filter(x=>x.pos===pos).sort((a,b)=>b.fps[0]-a.fps[0]).map(vcT).join('');
-  return `<div class="court"><svg class="lines" viewBox="0 0 100 140" preserveAspectRatio="none" aria-hidden="true">
-      <rect x="3" y="2" width="94" height="136" fill="none"/><rect x="34" y="2" width="32" height="30" fill="none"/>
-      <path d="M34 32 A16 10 0 0 0 66 32" fill="none"/><line x1="3" y1="70" x2="97" y2="70"/>
-      <circle cx="50" cy="70" r="11" fill="none"/><path d="M10 138 L10 120 A40 32 0 0 1 90 120 L90 138" fill="none"/></svg>
-      <div class="crow">${row('Center')}</div><div class="crow">${row('Forward')}</div><div class="crow">${row('Guard')}</div></div>
-    ${benchRow(`ספסל · ${bo&&bo.bench?'100% (בונוס)':'50%'} · מחזור ${roundsFrom(MT.off||0)[0]??''}`, lu.bench.map(x=>mtCard(x,false,0,'bcard','',true)).join(''), ci?coachCard(MT.off ? {...ci.c, ...(oppNR(ci.c.team)||{opp:null})} : ci.c, ci.fps[0], '', '', !!MT.off):'')}`;
 }
 // High-ownership players the team does not have, ranked by ownership x projected points (they hurt you if they score)
 function threats(sq, H){
@@ -1825,7 +1811,7 @@ function siteSquad(){
   const st = SQ.filter(x=>!x.reserve), bn = SQ.filter(x=>x.reserve);
   const tag = x => (x.s5id===MT.capId ? '<span class="ccap">C</span>' : x.s5id===MT.vcId ? '<span class="ccap vc">VC</span>' : '') + (x.pend ? '<span class="cnew">חדש</span>' : '');
   const foot = x => { const a = x.p ? getActual(x.p) : null; return a ? gapFoot(a.pir, a.status!=='final', x.fps[0]) : ''; };
-  const card = (x, cls='') => mtCard(x, false, 0, cls, foot(x), true).replace('<span class="cfp">', tag(x)+'<span class="cfp">');
+  const card = (x, cls='') => mtCard(x, false, 0, cls, foot(x)).replace('<span class="cfp">', tag(x)+'<span class="cfp">');
   const bo = (MT.win && MT.win.boost) || {};
   const row = pos => st.filter(x=>x.pos===pos).map(x=>card(x)).join('');
   const ci = MT.coach ? coachItem(MT.coach, 1) : null;
@@ -2233,14 +2219,9 @@ function renderMyTeam(){
       `<button class="btn ghost" data-uid="${t.userId}" data-nm="${esc(t.name)}">${esc(t.name)} · מקום ${t.position}</button>`).join('')}</div>`:'<div class="note">אין תוצאות דומות</div>'}</div>`;
   else if(MT.data && MT.data.team){
     const t = MT.data.team, top = Math.max(0.1, Math.round(1000*t.position/MT.data.leagueSize)/10);
-    const rec = MT.rec, H = MT.H;
+    const H = MT.H;
     const hz = Array.from({length:Math.min(5,RO.length)},(_,i)=>i+1);
-    const rangeTxt = H===1 ? `מחזור ${rr(0)}` : `מחזורים ${rr(0)}–${rr(H-1)}`;
-    // coach projection over the recommendation's rounds (the coach menu)
-    const cH = c => Array.from({length:H},(_,h)=>coachFpN(c,h,MT.off||0)).reduce((a,b)=>a+b,0);
-    const cLbl = H===1 ? `מחזור ${rr(0)}` : `${rr(0)}–${rr(H-1)}`;
     const thrRange = H===1 ? `מחזור ${rr0(0)}` : `מחזורים ${rr0(0)}–${rr0(H-1)}`;
-    const plans = rec ? rec.plans : [];
     const thr = MT.sq ? threats(MT.sq, H) : [];
     body = `<div class="card mt-head">
         <div class="phead"><h2>${esc(t.name)}</h2><button class="btn ghost sm" id="mtForget" title="הקבוצה לא תיפתח אוטומטית יותר">החלף קבוצה</button></div>
@@ -2264,6 +2245,7 @@ function renderMyTeam(){
           <td class="num"><b>${f(x.harm,1)}</b></td><td class="num ${x.harm-x.exp>0.05?'down':'up'}">${sg(x.harm-x.exp)}</td></tr>`).join('')}</tbody></table></div></div>`; })()}
       <div class="card" style="margin-top:16px">
         <div class="phead"><h2>השחקנים שהכי פוגעים בך</h2>
+          <label class="hzl">טווח: <select id="mtH">${hz.map(h=>`<option value="${h}" ${h===H?'selected':''}>${h===1?`מחזור ${rr(0)} בלבד`:`${h} מחזורים (${rr(0)}–${rr(h-1)})`}</option>`).join('')}</select></label>
           <div class="seg" id="thrSort"><button data-s="risk" class="${MT.thrSort==='risk'?'on':''}">לפי אחזקה × צפי</button><button data-s="own" class="${MT.thrSort==='own'?'on':''}">לפי % אחזקה</button></div></div>
         <div class="hint">שחקנים ומאמנים פופולריים שאין לך. מדורג ${MT.thrSort==='own'?'לפי אחוז האחזקה':`לפי אחוז אחזקה × צפי ב${thrRange}`}.${OWN.updated?` אחזקה עודכנה: ${timeFmt.format(new Date(OWN.updated))}`:''}</div>
         ${!OWN.size?'<div class="note">נתוני אחזקה עוד לא זמינים</div>':`<div class="scroll"><table><thead><tr><th>שחקן</th><th class="num">% אחזקה</th><th class="num">צפי (${thrRange})</th><th class="num">"פגיעה"</th><th class="num col-price">מחיר</th></tr></thead><tbody>
@@ -2272,31 +2254,11 @@ function renderMyTeam(){
             : `<tr><td class="pl" data-id="${x.p.id}"><b>${esc(x.p.he||x.p.name)}</b><small>${tName(x.p.team)} · ${x.p.pos_he}</small></td>
             <td class="num"><b>${f(x.own,0)}%</b></td><td class="num">${f(x.tot,1)}</td><td class="num">${f(x.risk,1)}</td><td class="num col-price">${f(x.p.price,0)}M</td></tr>`).join('')}</tbody></table></div>`}
       </div>
-      <div class="card" style="margin-top:16px">
-        <div class="phead"><h2>חילופים מומלצים</h2>
-          <label class="hzl">מאמן: <select id="mtCoach"><option value="auto" ${MT.coachMode==='auto'?'selected':''}>אוטומטי (גם החלפת מאמן)</option>
-            <option value="keep" ${MT.coachMode==='keep'?'selected':''}>להשאיר את ${esc(MT.coach?MT.coach.name:'המאמן')}${(()=>{ const c = MT.coach && (D.coaches||[]).find(x=>x.s5id===MT.coach.s5id); return c ? ` (${f(c.price,0)}M, צפי ${cLbl} ${f(cH(c),1)})` : ''; })()}</option>
-            ${[...(D.coaches||[])].filter(c=>c.fut && (!MT.coach || c.s5id!==MT.coach.s5id)).sort((a,b)=>cH(b)-cH(a)).map(c=>`<option value="${c.s5id}" ${String(MT.coachMode)===String(c.s5id)?'selected':''}>להחליף ל-${esc(c.he||c.raw)} (${f(c.price,0)}M, צפי ${cLbl} ${f(cH(c),1)})</option>`).join('')}</select></label>
-          <label class="hzl">להסתכל קדימה: <select id="mtH">${hz.map(h=>`<option value="${h}" ${h===H?'selected':''}>${h===1?`מחזור ${rr(0)} בלבד`:`${h} מחזורים (${rr(0)}–${rr(h-1)})`}</option>`).join('')}</select></label></div>
-        ${forcedBox('mtForce', MT.must, 'חייבים להיות בסגל:', id=>{ const p=byS5.get(id); return p?(p.he||p.name):id; })}
-        ${MT.must.size?`<div class="note">שחקן שכבר בסגל לא יימכר; שחקן מחוץ לסגל ייקנה בכל התוכניות (עולה חילוף)</div>`:''}
-        ${MT.must.size && rec && !plans.length?'<div class="fwarn">אין תוכנית חוקית עם השחקנים שנבחרו: בדוק תקציב, מספר חילופים, עד 2 מאותה קבוצה ומגבלות העמדות</div>':''}
-        ${MT.off?`<div class="roundnote">מחזור ${M.next_round} כבר בעיצומו – החילופים מחושבים לקראת מחזור ${NR()}${NEXT.data?` (תחזית מעודכנת ${dayFmt.format(new Date(NEXT.data.generated_utc))})`:''}</div>`:''}
-        <div class="hint">3 התוכניות עם הכי הרבה נקודות צפויות ב${rangeTxt}. לחץ על תוכנית כדי לראות את ההרכב.${MT.win&&MT.win.fresh?' החלון הראשון של המשחק: הסגל עוד נבנה, ואין הגבלה על מספר החילופים.':MT.win&&MT.win.open?` מספר החילופים בכל תוכנית נספר כמו באתר הפנטזי – סה"כ בחלון הנוכחי, מתוך ${MT.win.limit}${MT.win.subsOn?' (בונוס חילופים מופעל)':''}${MT.win.made?`; ${MT.win.made} כבר בוצעו, ואפשר לבטל אותם בלי עלות`:''}.`:''}${MT.win&&MT.win.boost?` הבונוסים שהפעלת למחזור ${rr(0)} נלקחים בחשבון.`:''}</div>
-        ${!rec?'<div class="empty">מחשב חילופים…</div>':`<div class="note">הסגל הנוכחי בלי חילופים: <b>${f(rec.baseV,1)}</b> נקודות צפויות ב${rangeTxt}</div>
-          ${plans.map((r,i)=>{ const gain = r.v-rec.baseV;
-            return `<div class="trow pick ${i===MT.sel?'best':''}" data-plan="${i}" title="לחץ להצגת ההרכב של התוכנית">
-              <div class="tk"><span class="rank">${i+1}</span> ${r.base?(r.k?`${r.k} ${r.k===1?'חילוף':'חילופים'} (כבר בוצעו)`:'בלי חילופים'):r.k===0?'0 חילופים':`${r.k} ${r.k===1?'חילוף':'חילופים'}`}</div>
-              <div class="tio">${!r.outs.length?'<div class="note">להשאיר את הסגל כמו שהוא</div>':(()=>{ const ins = pairByPos(r.outs, r.ins); const ph = {Guard:'ג',Forward:'פ',Center:'ס',Coach:'מאמן'};
-                return r.outs.map((o,j)=>`<div><span class="out">⬅ ${esc(o.name)} <small>(${ph[o.pos]} · ${f(o.tot,1)})</small></span> <span class="in">➜ ${esc(ins[j].name)} <small>(${ph[ins[j].pos]} · ${f(ins[j].tot,1)} · <bdi dir="ltr">${f(ins[j].price,0)}M</bdi>${ownTxt(ins[j].p||ins[j].c)?', '+ownTxt(ins[j].p||ins[j].c)+' אחזקה':''})</small></span></div>`).join(''); })()}</div>
-              <div class="tg"><b class="${gain>0.05?'up':''}"><bdi dir="ltr">${gain>0.05?'+':''}${f(gain,1)}</bdi></b><small>סה"כ ${f(r.v,1)} · נשאר <bdi dir="ltr">${f(r.left,0)}M</bdi></small></div></div>`; }).join('')}
-          ${plans[MT.sel]?`<h3 style="margin-top:16px">ההרכב לפי תוכנית ${MT.sel+1} למחזור הקרוב (${rr(0)}) – קפטן מומלץ מסומן C${H>1?` · התוכנית נבחרה לפי ${H} מחזורים`:''}</h3>${mtCourt(plans[MT.sel].squad, plans[MT.sel].coach)}`:''}`}
-      </div>
       <div id="simBox" style="margin-top:16px"></div>
 `;
   }
   box.innerHTML = `<div class="card"><h2>הקבוצה שלי</h2>
-      <div class="hint">הקלד את שם הקבוצה שלך בפנטזי ${SITE.league==='winner'?'ליגת העל בכדורסל':'יורוליג'} של ערוץ הספורט – תקבל מקום, אחוזון, חילופים מומלצים ומי השחקנים שהכי פוגעים בך</div>
+      <div class="hint">הקלד את שם הקבוצה שלך בפנטזי ${SITE.league==='winner'?'ליגת העל בכדורסל':'יורוליג'} של ערוץ הספורט – תקבל מקום, אחוזון, מי השחקנים שהכי פוגעים בך וסימולטור חילופים</div>
       <form id="mtForm" class="mtform sbox"><input id="mtName" type="search" placeholder="שם הקבוצה בדיוק כמו באתר" value="${esc(MT.q||saved)}" autocomplete="off"><div class="ac" id="mtAc"></div>
         <button class="btn" type="submit" ${MT.loading?'disabled':''}>${MT.loading?'מחפש…':'חפש'}</button></form></div>
     <div style="margin-top:16px">${body}</div>`;
@@ -2317,10 +2279,6 @@ function renderMyTeam(){
   inp.onblur = ()=>setTimeout(()=>ac.classList.remove('on'),150);
   const hs = $('#mtH'); if(hs) hs.onchange = ()=>{ MT.H = +hs.value; mtCompute(); };
   const fg = $('#mtForget'); if(fg) fg.onclick = mtForget;
-  const cs = $('#mtCoach'); if(cs) cs.onchange = ()=>{ MT.coachMode = cs.value; mtCompute(); };
-  wireForced(box, 'mtForce', MT.must, ()=>mtCompute(), 'הוסף שחקן שחייב להיות בסגל…', p=>p.s5id);
-  box.querySelectorAll('[data-mpin]').forEach(b=>{ if(b.closest('#simBox')) return; b.onclick=e=>{ e.stopPropagation(); const id=+b.dataset.mpin; MT.must.has(id)?MT.must.delete(id):MT.must.add(id); mtCompute(); }; });
-  box.querySelectorAll('.trow[data-plan]').forEach(el=>el.onclick=()=>{ MT.sel = +el.dataset.plan; renderMyTeam(); });
   box.querySelectorAll('#thrSort button').forEach(b=>b.onclick=()=>{ MT.thrSort = b.dataset.s; renderMyTeam(); });
   box.querySelectorAll('[data-uid]').forEach(b=>b.onclick=()=>mtLookup(b.dataset.nm||$('#mtName').value.trim(), b.dataset.uid));
   box.querySelectorAll('.pl[data-id]').forEach(el=>el.onclick=()=>openPlayer(+el.dataset.id));
