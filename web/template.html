@@ -747,7 +747,7 @@ const PREV = {data:null};
 async function loadPrev(){
   if(location.protocol==='file:') return;
   const j = await fetch('prev_round.json?t='+Date.now(), {cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);
-  if(j && j.round===(M.next_round||0)-1 && (j.rows||[]).length){ PREV.data = canonTeams(j); renderTops(); }
+  if(j && j.round===(M.next_round||0)-1 && (j.rows||[]).length){ PREV.data = canonTeams(j); renderTops(); renderPlayer(); }
 }
 function actualTopTable(){
   // the round in progress, or (before it starts) the round that just ended with its saved predictions
@@ -2483,18 +2483,33 @@ function componentsTable(p, m){
    <tr class="total"><td>Score</td><td class="num ${m.cls}c">${f(r.score,3)}</td></tr>
   </table>`;
 }
+// the prediction next to an actual score: "צפי 24.4 (מקום 25) · הפרש +34.6"
+function predDiff(act, pred, rank){
+  if(pred==null) return '';
+  const d = act - pred;
+  return ` · צפי ${f(pred,1)}${rank!=null?` (מקום ${rank})`:''} · הפרש <b class="${d>0.5?'up':d<-0.5?'down':''}"><bdi dir="ltr">${d>=0?'+':''}${f(d,1)}</bdi></b>`;
+}
 function actualBanner(p){
-  const a0 = getActual(p); if(!a0) return '';
+  const a0 = getActual(p);
+  if(!a0){   // not played yet this round: his last game, from the round that just ended (with what the model had predicted)
+    const r = PREV.data && (PREV.data.rows||[]).find(x=>akey(x.raw,x.team)===akey(p.raw,p.team)); if(!r) return '';
+    const opp = (r.opp||'').split(' + ').filter(Boolean).map(t=>tName(TEAM_ALIAS[t]||t)).join(' + ');   // HTML
+    const n = PREV.data.n_played;
+    return `<div class="actual final"><span class="badge final">מחזור ${PREV.data.round}</span>
+     <span>${opp?`נגד <b>${opp}</b>${r.games>1?` (${r.games} משחקים)`:''} · `:''}פנטזי <b><bdi dir="ltr">${f(r.pir,0)}</bdi></b> · ${f(r.min,1)} דק'${r.rank!=null?` · דירוג ${r.rank}${n?` מתוך ${n}`:''} במחזור`:''}${predDiff(r.pir, r.pred, r.pred_rank)}</span>
+     <small>המשחק האחרון שלו – תוצאת אמת, ומה שהמודל צפה לפניו</small></div>`;
+  }
   const opps = a0.opp ? a0.opp : (()=>{ const gs = ((LIVE.data&&LIVE.data.games)||[]).filter(g=>(g.home===p.team||g.away===p.team) && (g.status==='final'||g.status==='live'));
     return gs.map(g=>g.home===p.team?g.away:g.home).join(' + '); })();
   const a = {...a0, opp: a0.games>1 && opps ? opps + ` (${a0.games} משחקים)` : opps};
   const n = LIVE.nPlayed;
   const rk = a.rank!=null ? ` · דירוג ${a.rank} מתוך ${n} ${LIVE.roundDone?'ששיחקו במחזור':'ששיחקו עד כה במחזור'}` : '';
+  const pm = p.ranked && p.m ? p.m[MODELS[0].k] : null, pd = pm ? predDiff(a.pir, pm.pir, pm.rank) : '';
   if(a.status==='live') return `<div class="actual live"><span class="badge live"><i></i>LIVE</span>
-     <span>משחק עכשיו נגד <b>${esc(a.opp)}</b> · פנטזי <b><bdi dir="ltr">${f(a.pir,0)}</bdi></b> · ${f(a.min,1)} דק'${rk}</span>
+     <span>משחק עכשיו נגד <b>${esc(a.opp)}</b> · פנטזי <b><bdi dir="ltr">${f(a.pir,0)}</bdi></b> · ${f(a.min,1)} דק'${rk}${pd}</span>
      <small>נתונים חיים מתוך המשחק (עודכן ${a.asof?timeFmt.format(new Date(a.asof)):''}) – לא חיזוי</small></div>`;
   return `<div class="actual final"><span class="badge final">✓ שוחק</span>
-     <span>שיחק נגד <b>${esc(a.opp)}</b> · פנטזי בפועל <b><bdi dir="ltr">${f(a.pir,0)}</bdi></b> · ${f(a.min,1)} דק'${rk}</span>
+     <span>שיחק נגד <b>${esc(a.opp)}</b> · פנטזי בפועל <b><bdi dir="ltr">${f(a.pir,0)}</bdi></b> · ${f(a.min,1)} דק'${rk}${pd}</span>
      <small>תוצאת אמת של המשחק במחזור ${LIVE.round} – לא חיזוי</small></div>`;
 }
 // history vs the next opponent (last 5 seasons, all competitions phases): averages vs his overall average

@@ -181,7 +181,7 @@ el_next_preview <- function(ns, schedule, output_dir, site_dir, template, code_d
 
 # Before the round-end export replaces the forecast: keep the finished round's actual top players with
 # what the model had predicted for them (prev_round.json) - the site shows it until the next round starts.
-el_save_prev_round <- function(site_dir, n=40) {
+el_save_prev_round <- function(site_dir, n=1000) {   # everyone who played (the player card shows his last game)
   `%||%` <- function(a, b) if (is.null(a) || !length(a)) b else a
   lf <- file.path(site_dir, 'live.json'); df <- file.path(site_dir, 'data.json')
   if (!file.exists(lf) || !file.exists(df)) return(invisible(FALSE))
@@ -196,8 +196,9 @@ el_save_prev_round <- function(site_dir, n=40) {
     j <- match(paste(a$raw, a$team, sep='||'), pk)
     p <- if (!is.na(j)) D$players[[j]] else NULL
     m <- if (!is.null(p) && isTRUE(p$ranked) && length(p$m) >= 2) p$m[[2]] else NULL
-    list(raw=a$raw, team=a$team, pir=a$pir, min=a$min, rank=a$rank, pred=m$pir, pred_rank=m$rank) })
-  jsonlite::write_json(list(round=L$round, saved_utc=format(Sys.time(), '%Y-%m-%dT%H:%M:%SZ', tz='UTC'), rows=rows),
+    list(raw=a$raw, team=a$team, opp=a$opp, pir=a$pir, min=a$min, rank=a$rank, pred=m$pir, pred_rank=m$rank) })
+  n_played <- length(Filter(function(a) identical(a$status, 'final'), L$actual %||% list()))
+  jsonlite::write_json(list(round=L$round, n_played=n_played, saved_utc=format(Sys.time(), '%Y-%m-%dT%H:%M:%SZ', tz='UTC'), rows=rows),
                        file.path(site_dir, 'prev_round.json'), auto_unbox=TRUE, null='null', na='null', digits=NA)
   message('Saved the actual top of round ', L$round, ' (prev_round.json)')
   invisible(TRUE)

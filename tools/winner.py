@@ -419,7 +419,7 @@ def livestats_ids(games):
         with open(LSIDS, 'w') as fh: json.dump(M, fh, sort_keys=True, indent=0)
     return M
 
-def save_prev_round(sched, cur, R0, old, n=40):
+def save_prev_round(sched, cur, R0, old, n=1000):   # everyone who played (the player card shows his last game)
     """When the forecast moves on to round R0: keep the round that just ended - its actual top players with what the
     model had predicted for them (prev_round.json) - the site shows it until round R0 starts."""
     if not old or old.get('meta', {}).get('next_round') != R0 - 1: return
@@ -430,12 +430,12 @@ def save_prev_round(sched, cur, R0, old, n=40):
     if not ids or any(x['status'] != 'final' for x in sched if x['round'] == R0 - 1): return
     rr = cur[cur.game.isin(ids)]
     if not len(rr): return
-    ag = rr.groupby(['player', 'team']).agg(fp=('fp', 'sum'), min=('min', 'sum'), n=('fp', 'size')).reset_index().sort_values('fp', ascending=False)
+    ag = rr.groupby(['player', 'team']).agg(fp=('fp', 'sum'), min=('min', 'sum'), n=('fp', 'size'), opp=('opp', lambda v: ' + '.join(v))).reset_index().sort_values('fp', ascending=False)
     pred = {(p['raw'], p['team']): p['m'][0] for p in old.get('players', []) if p.get('ranked') and p.get('m')}
     rows = []
     for _, x in ag.head(n).iterrows():
         m = pred.get((x.player, x.team)) or {}
-        rows.append(dict(raw=x.player, team=x.team, pir=int(x.fp), min=round(float(x['min']), 1), games=int(x.n),
+        rows.append(dict(raw=x.player, team=x.team, opp=x.opp, pir=int(x.fp), min=round(float(x['min']), 1), games=int(x.n),
                          rank=int((ag.fp > x.fp).sum()) + 1, pred=m.get('pir'), pred_rank=m.get('rank')))
     # hits: how many of the model's top K finished in the actual top K (everyone who played; ties at the cut count)
     ranked = sorted([(m['rank'], k) for k, m in pred.items() if m.get('rank') is not None])
@@ -452,7 +452,7 @@ def save_prev_round(sched, cur, R0, old, n=40):
     with open(HF, 'w') as fh: json.dump(H, fh, indent=1)
     print(f'round {R0 - 1} hits: {hits}', flush=True)
     with open(os.path.join(OUT, 'prev_round.json'), 'w', encoding='utf-8') as fh:
-        json.dump(dict(round=R0 - 1, saved_utc=datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'), rows=rows), fh, ensure_ascii=False, separators=(',', ':'))
+        json.dump(dict(round=R0 - 1, n_played=len(ag), saved_utc=datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'), rows=rows), fh, ensure_ascii=False, separators=(',', ':'))
     print(f'Saved the actual top of round {R0 - 1} (prev_round.json)', flush=True)
 
 def write_live(sch, cur, R0, now, label, old=None):
