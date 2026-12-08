@@ -216,7 +216,7 @@ th.fsort{cursor:pointer;user-select:none} th.fsort.on{color:var(--accent)}
   .col-mh{display:none}
   .fctl{gap:10px} .fctl .seg{width:100%;display:flex} .fctl .seg button{flex:1}
   .fctl label:not(.chk){width:100%;display:flex;align-items:center;gap:8px} .fctl input[type=range]{flex:1;width:auto;margin:0}
-  .filt td.pl small .ts{white-space:normal}
+  .filt td.pl, .filt td.pl small, .filt td.pl small .ts{white-space:normal}
   .filt th,.filt td{padding-left:4px;padding-right:4px} .filt td.num{font-size:13px}
 }
 /* builder exclude */
@@ -2405,7 +2405,7 @@ function renderFilter(){
       <td class="num">${ownTxt(p)||'–'}</td></tr>`).join('');
   box.innerHTML = `<details class="card filt" ${box.dataset.open==='1'?'open':''}><summary><h2>חיפוש לפי עמדה ומחיר</h2></summary>
     ${head}
-    ${list.length?`<div class="scroll"><table><thead><tr><th>#</th><th>שחקן</th><th class="col-mh">עמדה</th><th class="col-mh">יריבה</th>${[['price','מחיר','מחיר'],['pir',nR>1?`צפי ממוצע ${RO[FILT.H0]}–${RO[FILT.H-1]}`:(FILT.H0?`צפי מחזור ${RO[FILT.H0]}`:'פנטזי צפוי'),'צפי'],['vfm','נק׳ למיליון','נק׳ למיליון'],['own','אחזקה','אחז׳']].map(([k,l,sh])=>`<th class="num fsort ${FILT.sort===k?'on':''}" data-s="${k}" title="מיון">${FILT.sort===k?'▼ ':''}<span class="tl">${l}</span><span class="ts">${sh}</span></th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>
+    ${list.length?`<div class="scroll"><table><thead><tr><th>#</th><th>שחקן</th><th class="col-mh">עמדה</th><th class="col-mh">יריבה</th>${[['price','מחיר','מחיר'],['pir',nR>1?`צפי ממוצע ${RO[FILT.H0]}–${RO[FILT.H-1]}`:(FILT.H0?`צפי מחזור ${RO[FILT.H0]}`:'פנטזי צפוי'),'צפי'],['vfm','נק׳ למיליון','נק׳<br>למיליון'],['own','אחזקה','אחז׳']].map(([k,l,sh])=>`<th class="num fsort ${FILT.sort===k?'on':''}" data-s="${k}" title="מיון">${FILT.sort===k?'▼ ':''}<span class="tl">${l}</span><span class="ts">${sh}</span></th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>
     ${list.length>60?'<p class="note">מוצגים 60 הראשונים</p>':''}`:'<div class="empty">אין שחקנים שעומדים בסינון</div>'}
   </details>`;
   const d = $('details.filt', box); d.ontoggle = ()=>{ box.dataset.open = d.open?'1':'0'; };
