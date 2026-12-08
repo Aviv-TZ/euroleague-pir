@@ -48,7 +48,7 @@ jobs:
           git config user.name  "el-bot"
           git config user.email "el-bot@users.noreply.github.com"
           publish() {
-            git add docs/winner docs/coach_lines.json cm/data/wl_photos.json $(ls cm/data/wl_livestats.json cm/data/wl_fantasy_rounds.json 2>/dev/null)
+            git add docs/winner docs/coach_lines.json cm/data/wl_photos.json $(ls cm/data/wl_livestats.json cm/data/wl_fantasy_rounds.json cm/data/wl_round_hits.json 2>/dev/null)
             if git diff --cached --quiet; then echo "Nothing new"; return 0; fi
             git commit -q -m "$1 $(date -u +%Y-%m-%dT%H:%MZ)"
             for i in 1 2 3 4; do

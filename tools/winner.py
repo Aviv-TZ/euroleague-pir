@@ -394,6 +394,11 @@ def main():
     except Exception: old = None
     with open(os.path.join(OUT, 'data.json'), 'w', encoding='utf-8') as fh: json.dump(data, fh, ensure_ascii=False, separators=(',', ':'))
     write_live(sch, cur, R0, now, label, old)
+    try:   # hits of the finished rounds (saved when each round ended), for the site's table
+        H = json.load(open(os.path.join(ROOT, 'cm', 'data', 'wl_round_hits.json')))
+        data['round_hits'] = [H[k] for k in sorted(H, key=int)]
+        with open(os.path.join(OUT, 'data.json'), 'w', encoding='utf-8') as fh: json.dump(data, fh, ensure_ascii=False, separators=(',', ':'))
+    except FileNotFoundError: pass
     build_page(data)
     print(f'winner: round {R0}, {len(players)} players ({len(ranked)} ranked, {sum(1 for x in players if x["fut"] is None)} without a projection), '
           f'{len(coaches)} coaches, {time.time() - t0:.0f}s', flush=True)
@@ -432,6 +437,20 @@ def save_prev_round(sched, cur, R0, old, n=40):
         m = pred.get((x.player, x.team)) or {}
         rows.append(dict(raw=x.player, team=x.team, pir=int(x.fp), min=round(float(x['min']), 1), games=int(x.n),
                          rank=int((ag.fp > x.fp).sum()) + 1, pred=m.get('pir'), pred_rank=m.get('rank')))
+    # hits: how many of the model's top K finished in the actual top K (everyone who played; ties at the cut count)
+    ranked = sorted([(m['rank'], k) for k, m in pred.items() if m.get('rank') is not None])
+    act = {(x.player, x.team): x.fp for _, x in ag.iterrows()}
+    pirs = sorted(act.values(), reverse=True)
+    hits = {}
+    for key, k in (('t10', 10), ('t30', 30), ('t50', 50)):
+        th = pirs[min(k, len(pirs)) - 1]
+        hits[key] = sum(1 for _, pk in ranked[:k] if act.get(pk, -1e9) >= th)
+    HF = os.path.join(ROOT, 'cm', 'data', 'wl_round_hits.json')
+    try: H = json.load(open(HF))
+    except Exception: H = {}
+    H[str(R0 - 1)] = dict(round=R0 - 1, n_played=len(act), m1=hits, m2=hits)
+    with open(HF, 'w') as fh: json.dump(H, fh, indent=1)
+    print(f'round {R0 - 1} hits: {hits}', flush=True)
     with open(os.path.join(OUT, 'prev_round.json'), 'w', encoding='utf-8') as fh:
         json.dump(dict(round=R0 - 1, saved_utc=datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'), rows=rows), fh, ensure_ascii=False, separators=(',', ':'))
     print(f'Saved the actual top of round {R0 - 1} (prev_round.json)', flush=True)
