@@ -390,8 +390,10 @@ def main():
                 last_complete_round=int(max(complete)) if complete else None, backtest=bt, team_short=short, team_abbr=abbr, team_logo=logos)
     data = dict(meta=meta, fixtures=fixtures, players=players, round_hits=[], coaches=coaches,
                 s5teams={str(k): v['name'] for k, v in s5teams.items()}, opponents=opponents, league=league, absences=ab)
+    try: old = json.load(open(os.path.join(OUT, 'data.json'), encoding='utf-8'))   # the forecast being replaced
+    except Exception: old = None
     with open(os.path.join(OUT, 'data.json'), 'w', encoding='utf-8') as fh: json.dump(data, fh, ensure_ascii=False, separators=(',', ':'))
-    write_live(sch, cur, R0, now, label)
+    write_live(sch, cur, R0, now, label, old)
     build_page(data)
     print(f'winner: round {R0}, {len(players)} players ({len(ranked)} ranked, {sum(1 for x in players if x["fut"] is None)} without a projection), '
           f'{len(coaches)} coaches, {time.time() - t0:.0f}s', flush=True)
@@ -412,7 +414,29 @@ def livestats_ids(games):
         with open(LSIDS, 'w') as fh: json.dump(M, fh, sort_keys=True, indent=0)
     return M
 
-def write_live(sch, cur, R0, now, label):
+def save_prev_round(sched, cur, R0, old, n=40):
+    """When the forecast moves on to round R0: keep the round that just ended - its actual top players with what the
+    model had predicted for them (prev_round.json) - the site shows it until round R0 starts."""
+    if not old or old.get('meta', {}).get('next_round') != R0 - 1: return
+    try: fr = json.load(open(os.path.join(ROOT, 'cm', 'data', 'wl_fantasy_rounds.json')))   # game -> fantasy round id
+    except Exception: fr = {}
+    # only the games of that fantasy round (not a game of the same league round played weeks earlier)
+    ids = [int(x['game']) for x in sched if x['round'] == R0 - 1 and (not fr or fr.get(str(x['game'])) is not None)]
+    if not ids or any(x['status'] != 'final' for x in sched if x['round'] == R0 - 1): return
+    rr = cur[cur.game.isin(ids)]
+    if not len(rr): return
+    ag = rr.groupby(['player', 'team']).agg(fp=('fp', 'sum'), min=('min', 'sum'), n=('fp', 'size')).reset_index().sort_values('fp', ascending=False)
+    pred = {(p['raw'], p['team']): p['m'][0] for p in old.get('players', []) if p.get('ranked') and p.get('m')}
+    rows = []
+    for _, x in ag.head(n).iterrows():
+        m = pred.get((x.player, x.team)) or {}
+        rows.append(dict(raw=x.player, team=x.team, pir=int(x.fp), min=round(float(x['min']), 1), games=int(x.n),
+                         rank=int((ag.fp > x.fp).sum()) + 1, pred=m.get('pir'), pred_rank=m.get('rank')))
+    with open(os.path.join(OUT, 'prev_round.json'), 'w', encoding='utf-8') as fh:
+        json.dump(dict(round=R0 - 1, saved_utc=datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'), rows=rows), fh, ensure_ascii=False, separators=(',', ':'))
+    print(f'Saved the actual top of round {R0 - 1} (prev_round.json)', flush=True)
+
+def write_live(sch, cur, R0, now, label, old=None):
     """live.json as on the EuroLeague site (no live feed: finished games of the coming round, schedule, difficulty)."""
     done = lambda g: g.utc < now - timedelta(hours=2.5) and int(g.game) in set(cur.game)
     rl = lambda g: label.get(int(g.fr)) if g.fr == g.fr and g.fr is not None and int(g.fr) in label else (int(g.frl) if g.frl == g.frl and g.frl is not None else int(g['round']))
@@ -423,6 +447,8 @@ def write_live(sch, cur, R0, now, label):
              for _, g in sch.sort_values('utc').iterrows()
              if not ((g.fr is None or g.fr != g.fr) and g['round'] >= min(label.values()))]   # played before the fantasy game began, ahead of its round
     games = [x for x in sched if x['round'] == R0]
+    try: save_prev_round(sched, cur, R0, old)
+    except Exception as e: print('prev_round failed:', e, flush=True)
     try:   # live box scores in the browser (through the Worker's /wlive) need each game's live-stats id
         ls = livestats_ids([x for x in games if x['status'] != 'final'])
         for x in sched:
