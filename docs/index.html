@@ -222,6 +222,7 @@ th.fsort{cursor:pointer;user-select:none} th.fsort.on{color:var(--accent)}
 /* builder exclude */
 .cx{position:absolute;bottom:4px;left:4px;width:22px;height:22px;border-radius:50%;border:1px solid #ddd;background:#fff;color:#c0262d;font-weight:800;cursor:pointer;font-size:11px;line-height:1}
 .cx:hover{background:#c0262d;color:#fff}
+.sxb{border:1px solid #c0262d55;background:none;color:#c0262d;border-radius:50%;width:20px;height:20px;font-size:10px;line-height:1;cursor:pointer;padding:0;vertical-align:middle}
 .cpin{position:absolute;bottom:4px;right:4px;width:22px;height:22px;border-radius:50%;border:1px solid #ddd;background:#fff;cursor:pointer;font-size:11px;line-height:1;padding:0;filter:grayscale(1);opacity:.7}
 .cpin.on{filter:none;opacity:1;border-color:#e8a317;background:#fff6dc}
 .frc{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
@@ -1104,9 +1105,9 @@ function prune(pool, budget){
   return pool.filter(x=>x.price<=budget && pool.filter(y=>y!==x && y.pos===x.pos && y.price<=x.price && y.fp>=x.fp && (y.price<x.price||y.fp>x.fp)).length<3);
 }
 // "must include" list: chips + a search box (wired by wireForced)
-function forcedBox(id, ids, label, nameOf){
+function forcedBox(id, ids, label, nameOf, icon='📌'){
   return `<div class="frc" style="margin-top:8px"><span>${label}</span>
-    ${[...ids].map(x=>`<span class="fchip">📌 ${esc(nameOf(x))}<button data-unf="${x}" title="להסיר">×</button></span>`).join('')}
+    ${[...ids].map(x=>`<span class="fchip">${icon} ${esc(nameOf(x))}<button data-unf="${x}" title="להסיר">×</button></span>`).join('')}
     <div class="sbox" id="${id}"></div></div>`;
 }
 function wireForced(root, id, set, onChange, ph='הוסף שחקן שחייב להיות בפנים…', toId=p=>p.id){
@@ -1622,6 +1623,7 @@ function coachItem(c, H, off=0, sh=0){
 function recommend(sq, coach, bank, H, mode='auto', ctx={}){
   const limit = ctx.limit ?? 3, free = ctx.free || new Set(), bo = ctx.boost || null, off = ctx.off || 0, sh = ctx.sh || 0;
   const must = ctx.must || new Set();   // s5ids the user wants in the squad: kept if already there, bought otherwise
+  const ex = new Set([...(ctx.ex || [])].filter(id=>!must.has(id)));   // s5ids the user does not want: never bought, sold if in the squad
   const fpsH = (p, inj) => fpsOf(p, inj, H+sh, off).slice(sh);
   // the removed list also holds players dropped in earlier rounds, so a return is treated as free
   // only as an undo: at most as many as the transfers already made in this window
@@ -1629,11 +1631,11 @@ function recommend(sq, coach, bank, H, mode='auto', ctx={}){
   const costOf = (keep, keepCoach, ins) => { const back = Math.min(pend0, ins.filter(x=>free.has(x.s5id)).length);
     return keep.filter(x=>x.pend).length + (keepCoach&&keepCoach.pend?1:0) + ins.length - back; };
   const inSquad = new Set(sq.map(x=>x.s5id));
-  const pool = P.filter(p=>(off?rankedN(p):p.ranked) && p.s5id!=null && p.price!=null && POS3.includes(p.s5pos) && !p.injured && !(off ? (nextOf(p)?nextOf(p).out3:p.out3) : p.out3) && !inSquad.has(p.s5id))
+  const pool = P.filter(p=>(off?rankedN(p):p.ranked) && p.s5id!=null && p.price!=null && POS3.includes(p.s5pos) && !p.injured && !(off ? (nextOf(p)?nextOf(p).out3:p.out3) : p.out3) && !inSquad.has(p.s5id) && !ex.has(p.s5id))
                 .map(p=>{ const fps=fpsH(p,false); return {s5id:p.s5id, p, name:p.he||p.name, price:p.price, pos:p.s5pos, team:p.team, fps, tot:fps.reduce((a,b)=>a+b,0)}; });
   sq.forEach(x=>{ x.fps = fpsH(x.p, x.injured); x.tot = x.fps.reduce((a,b)=>a+b,0); });
   const cur = coachItem(coach, H, off, sh); if(cur) cur.pend = !!(coach&&coach.pend);
-  const coachPool = (D.coaches||[]).filter(c=>c.fut && !c.injured && (!cur || c.s5id!==cur.s5id)).map(c=>coachItem(c,H,off,sh));
+  const coachPool = (D.coaches||[]).filter(c=>c.fut && !c.injured && !ex.has(c.s5id) && (!cur || c.s5id!==cur.s5id)).map(c=>coachItem(c,H,off,sh));
   // forced coach: apply the swap first, it uses one of the 3 transfers
   let baseCoach = cur, money0 = bank, forced = null;
   if(mode!=='auto' && mode!=='keep' && (!cur || String(cur.s5id)!==String(mode))){
@@ -1641,6 +1643,8 @@ function recommend(sq, coach, bank, H, mode='auto', ctx={}){
     if(forced){ money0 = bank + (cur?cur.price:0) - forced.price; baseCoach = forced; }
   }
   const coachSwappable = mode==='auto';
+  // squad players (and the coach, when it may be swapped) the user wants out: every plan sells them
+  const exOut = [...sq, ...(coachSwappable && cur ? [cur] : [])].filter(x=>ex.has(x.s5id));
   const mustIn = P.filter(p=>must.has(p.s5id) && !inSquad.has(p.s5id) && p.price!=null && POS3.includes(p.s5pos))
                   .map(p=>{ const fps=fpsH(p,p.injured); return {s5id:p.s5id, p, name:p.he||p.name, price:p.price, pos:p.s5pos, team:p.team, fps, tot:fps.reduce((a,b)=>a+b,0)}; });
   const val = (players, c) => { const v = squadValue(players, H, bo); return v==null ? null : v + (c?c.tot:0); };
@@ -1651,7 +1655,7 @@ function recommend(sq, coach, bank, H, mode='auto', ctx={}){
   const extraB = bo && (bo.tc||bo.dc) ? 1 : 0;
   const maxCap = arr => { let m=0; for(let h=0;h<H;h++){ let b=0; for(const x of arr) if(x.fps[h]>b) b=x.fps[h]; m+=b*(h===0?1+extraB:1); } return m; };
   const made = costOf(sq, cur, []);
-  if(mustIn.length){}   // the squad as it is (and a coach-only change) cannot hold a player who is not in it
+  if(mustIn.length || exOut.some(x=>!x.isCoach) || (exOut.length && !forced)){}   // the squad as it is cannot hold a forced player, or keep one the user wants out
   else if(!forced){ if(baseV!=null) push({k:made, v:baseV, outs:[], ins:[], left:bank, squad:sq, coach:cur, base:true}); }
   else if(money0 >= 0 && costOf(sq, null, [forced]) <= limit){
     const club = {}; [...sq, baseCoach].forEach(x=>club[x.team]=(club[x.team]||0)+1);
@@ -1661,10 +1665,11 @@ function recommend(sq, coach, bank, H, mode='auto', ctx={}){
   // outgoing count: what the remaining transfers allow, plus players added in this window (taking them out is free);
   // capped at 4 so the search stays a couple of seconds on a phone
   const pendN = items.filter(x=>x.pend).length;
-  const kMax = Math.min(4, items.length, Math.max(0, limit - made) + pendN);
+  const kMax = Math.max(exOut.length, Math.min(4, items.length, Math.max(0, limit - made) + pendN));
   for(let k=1;k<=kMax;k++){
     for(const outs of combos(items,k)){
       if(outs.some(x=>must.has(x.s5id))) continue;   // a player the user keeps is never sold
+      if(exOut.some(x=>!outs.includes(x))) continue;   // a player the user wants out is always sold
       const coachOut = outs.some(x=>x.isCoach);
       const keep = sq.filter(x=>!outs.includes(x));
       const keepCoach = coachOut ? null : baseCoach;
@@ -2019,11 +2024,11 @@ function simRecommend(cur, RO, C){
   const W = MT.win || {}, H = Math.max(1, Math.min(SIM.H, RO.length - cur.h)), first = cur.h===0 && W.open;
   const sq = cur.sq0.map(x=>({...x, pend: first ? !!x.pend : false}));
   const co = cur.coach0 ? {s5id:cur.coach0.s5id, price:cur.coach0.price, name:cur.coach0.name, team:cur.coach0.team, pend: first ? !!cur.coach0.pend : false} : null;
-  const must = new Set(((simLoad().must||{})[cur.r])||[]);
+  const must = new Set(((simLoad().must||{})[cur.r])||[]), ex = new Set(((simLoad().ex||{})[cur.r])||[]);
   // the coach choice for this round: auto / keep / a coach that must be in (saved per round)
   let cm = String(((simLoad().coach||{})[cur.r]) || 'auto');
   if(co && cm===String(co.s5id)) cm = 'keep';
-  return recommend(sq, co, cur.bank0, H, cm, {limit:simLimitFull(cur.r, cur.h, C), free: first ? W.free : new Set(), boost:cur.bo, off:MT.off||0, sh:cur.h, must});
+  return recommend(sq, co, cur.bank0, H, cm, {limit:simLimitFull(cur.r, cur.h, C), free: first ? W.free : new Set(), boost:cur.bo, off:MT.off||0, sh:cur.h, must, ex});
 }
 function simCard(x, h, isCap, isVc, ot){
   const y = {...x, ot};
@@ -2055,7 +2060,7 @@ function simRender(){
   const co = cur.coach ? coachCard({...cur.coach.c, price:cur.coach.price, ...(oppAt(cur.coach.team, cur.r)||{opp:null})}, cur.coach.fps[h], '', '', true).replace('<div class="ccard coachcard">', `<div class="ccard coachcard" data-sim="${cur.coach.s5id}">`) : '';
   // suggested plans for this round (from the squad as it starts the round), computed after the first paint and kept until something changes
   const left = RO.length - h, Hs = Math.max(1, Math.min(SIM.H, left));
-  const rkey = JSON.stringify([cur.r, Hs, cur.sq0.map(x=>x.s5id), cur.coach0&&cur.coach0.s5id, cur.bank0, cur.bo, cur.limit, MT.off||0, (st.must||{})[cur.r]||[], (st.coach||{})[cur.r]||'auto']);
+  const rkey = JSON.stringify([cur.r, Hs, cur.sq0.map(x=>x.s5id), cur.coach0&&cur.coach0.s5id, cur.bank0, cur.bo, cur.limit, MT.off||0, (st.must||{})[cur.r]||[], (st.ex||{})[cur.r]||[], (st.coach||{})[cur.r]||'auto']);
   if(SIM.recKey!==rkey){ SIM.rec = null; SIM.sel = 0;
     if(!SIM.busy){ SIM.busy = true; setTimeout(()=>{ try{ const rc = simRecommend(cur, RO, C), Hh = rc.H;
       // scored with your own lineup carried over, not the best one
@@ -2069,7 +2074,7 @@ function simRender(){
       const key = new Set(p.outs.map((o,j)=>o.s5id+'>'+ins[j].s5id)), now = cur.done.map(m=>m.out+'>'+m.in);
       const on = key.size===now.length && now.every(k=>key.has(k)) && (!p.lu || (cur.edited && JSON.stringify([...p.lu.bench].sort())===JSON.stringify(cur.lu.bench.map(x=>x.s5id).sort()))) && (!!p.lu || !cur.edited);
       return `<div class="trow pick" ${on?'style="border:1px solid var(--good);border-radius:10px"':''} data-apply="${i}" title="לחץ כדי להחיל את התוכנית במחזור ${cur.r}"><div class="tk"><span class="rank">${i+1}</span> ${p.base||!p.outs.length?'בלי חילופים':`${p.outs.length} ${p.outs.length===1?'חילוף':'חילופים'}`}</div>
-        <div class="tio">${!p.outs.length?`<div class="note">${p.lu?'בלי חילופים – רק לסדר את ההרכב':'להשאיר את הסגל כמו שהוא'}</div>`:''}${p.outs.map((o,j)=>`<div><span class="out">⬅ ${esc(o.name)} <small>(${ph[o.pos]} · ${f(o.tot,1)})</small></span> <span class="in">➜ ${esc(ins[j].name)} <small>(${ph[ins[j].pos]} · ${f(ins[j].tot,1)} · <bdi dir="ltr">${f(ins[j].price,0)}M</bdi>)</small></span></div>`).join('')}${p.luTxt?`<div class="note">הרכב: ${p.luTxt}</div>`:''}</div>
+        <div class="tio">${!p.outs.length?`<div class="note">${p.lu?'בלי חילופים – רק לסדר את ההרכב':'להשאיר את הסגל כמו שהוא'}</div>`:''}${p.outs.map((o,j)=>`<div><span class="out">⬅ ${esc(o.name)} <small>(${ph[o.pos]} · ${f(o.tot,1)})</small></span> <span class="in">➜ ${esc(ins[j].name)} <small>(${ph[ins[j].pos]} · ${f(ins[j].tot,1)} · <bdi dir="ltr">${f(ins[j].price,0)}M</bdi>)</small> <button class="sxb" data-sx="${ins[j].s5id}" title="לא להכניס את ${esc(ins[j].name)} במחזור ${cur.r}">✕</button></span></div>`).join('')}${p.luTxt?`<div class="note">הרכב: ${p.luTxt}</div>`:''}</div>
         <div class="tg"><b class="${gain>0.05?'up':''}">${sg(gain)}</b><small>סה"כ ${f(p.v,1)} · נשאר <bdi dir="ltr">${f(p.left,0)}M</bdi></small><div style="margin-top:6px">${on?`<span class="btn ghost sm">✓ מוחל במחזור ${cur.r}</span>`:`<span class="btn sm">החל במחזור ${cur.r}</span>`}</div></div></div>`; }).join('');
   // the replacement list for the clicked player / coach
   let picker = '';
@@ -2153,6 +2158,7 @@ function simRender(){
         ${c0?`<option value="keep" ${cm==='keep'||cm===String(c0.s5id)?'selected':''}>להשאיר את ${esc(c0.name||'המאמן')}${c0d?` (${f(c0d.price,0)}M, צפי ${lbl} ${f(ct(c0d),1)})`:''}</option>`:''}
         ${[...(D.coaches||[])].filter(c=>c.fut && (!c0 || c.s5id!==c0.s5id)).map(c=>[c, ct(c)]).sort((a,b)=>b[1]-a[1]).map(([c,v])=>`<option value="${c.s5id}" ${cm===String(c.s5id)?'selected':''}>להחליף ל-${esc(c.he||c.raw)} (${f(c.price,0)}M, צפי ${lbl} ${f(v,1)})</option>`).join('')}</select></label>`; })()}
     ${forcedBox('simForce', new Set((st.must||{})[cur.r]||[]), `חייבים להיות בסגל במחזור ${cur.r}:`, id=>{ const p=byS5.get(id); return p?(p.he||p.name):id; })}
+    ${forcedBox('simEx', new Set((st.ex||{})[cur.r]||[]), `לא להשתמש במחזור ${cur.r} (✕ ליד שחקן בתוכנית, או חיפוש; שחקן מהסגל יימכר):`, id=>{ const p=byS5.get(id) || (D.coaches||[]).find(c=>c.s5id===id); return p?(p.he||p.name||p.raw):id; }, '✕')}
     ${plansHtml}
     ${(()=>{ // who hurts this squad most in this round: popular players / coaches it does not have (ownership now x projection)
       if(!OWN.size) return '';
@@ -2171,8 +2177,14 @@ function simRender(){
   { // players that must be in this round's plans (saved with the simulator, per round)
     const scs = box.querySelector('#simCoach');
     if(scs) scs.onchange = ()=>{ const s = simLoad(); s.coach = {...(s.coach||{}), [cur.r]:scs.value}; if(scs.value==='auto') delete s.coach[cur.r]; simSave(s); simRender(); };
+    { const s1 = simLoad(), xs = new Set(((s1.ex||{})[cur.r])||[]);
+      const saveEx = () => { const s = simLoad(); s.ex = {...(s.ex||{}), [cur.r]:[...xs]}; if(!xs.size) delete s.ex[cur.r];
+        if(s.must && s.must[cur.r]) s.must[cur.r] = s.must[cur.r].filter(id=>!xs.has(id));   // a player cannot be both forced in and left out
+        simSave(s); simRender(); };
+      wireForced(box, 'simEx', xs, saveEx, 'הוסף שחקן שלא ייכנס / ייצא…', p=>p.s5id);
+      box.querySelectorAll('[data-sx]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); xs.add(+b.dataset.sx); saveEx(); }); }
     const s0 = simLoad(), set = new Set(((s0.must||{})[cur.r])||[]);
-    wireForced(box, 'simForce', set, ()=>{ const s = simLoad(); s.must = {...(s.must||{}), [cur.r]:[...set]}; if(!set.size) delete s.must[cur.r]; simSave(s); simRender(); },
+    wireForced(box, 'simForce', set, ()=>{ const s = simLoad(); s.must = {...(s.must||{}), [cur.r]:[...set]}; if(!set.size) delete s.must[cur.r]; if(s.ex && s.ex[cur.r]) s.ex[cur.r] = s.ex[cur.r].filter(id=>!set.has(id)); simSave(s); simRender(); },
                'הוסף שחקן שחייב להיות בסגל במחזור הזה…', p=>p.s5id);
   }
   box.querySelectorAll('[data-sim]').forEach(el=>el.onclick=e=>{ e.stopPropagation(); SIM.pick = +el.dataset.sim; SIM.q=''; simRender();
