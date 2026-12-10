@@ -532,7 +532,7 @@ function rebuildLive(){
   rows.forEach(a=>{ const k = a.game+'|'+a.raw+'|'+a.team, o = seen.get(k), g = liveGame(a.game), on = !!(g && g.status==='live');
     if(!o || (on ? a.status==='live' : a.status==='final')) seen.set(k, a); });
   rows = [...seen.values()];
-  rows.forEach(a=>{ const g = liveGame(a.game); if(g && g.status==='live') a.status = 'live'; });
+  rows.forEach(a=>{ const g = liveGame(a.game); if(g && g.status==='live' && g.clock!=='הסתיים') a.status = 'live'; });   // (a game the live feed says is over counts as finished)
   rows.sort((a,b)=>b.pir-a.pir);
   rows.forEach(a=>{ a.rank = 1+rows.filter(b=>b.pir>a.pir).length; });
   LIVE.nPlayed = rows.length; LIVE.nFinal = rows.filter(a=>a.status==='final').length;
@@ -579,6 +579,7 @@ function applyWG(){
 }
 // Best effort: if the EuroLeague API allows browser requests, read games in progress every minute.
 const API = 'https://api-live.euroleague.net/v2/competitions/E/seasons/E2026/games/';
+const LEGACY = 'https://live.euroleague.net/api/Boxscore';
 const secs = v => { if(v==null) return NaN; if(typeof v==='object') v=v.value??v.total??v.seconds;
   const s=String(v); const m=s.match(/^(\d+):(\d{2})$/); return m? +m[1]*60+ +m[2] : +s; };
 const pname = o => { if(!o) return ''; if(typeof o!=='object') return String(o);
@@ -603,29 +604,45 @@ async function pollDirect(){
   let changed = false;
   for(const g of games){
     try{
-      // no-store: the feed sends max-age=7200, so a plain fetch could keep showing a 2-hour-old box score
-      const r = await fetch(API+g.game+'/stats', {cache:'no-store'});
-      directFails = 0; if(!r.ok) continue;
-      let b = await r.json(); if(b.data && !b.local) b = b.data;
-      const rows = [];
-      for(const [side,team,opp] of [['local',g.home,g.away],['road',g.away,g.home]]){
-        const sec = b[side] || b[side==='local'?'home':'away']; if(!sec) continue;
-        let pl = sec.players||sec.playerStats||[]; if(pl.data) pl = pl.data;
-        for(const line of pl){
-          const st = line.stats||line.statistics||line;
-          const s = secs(st.timePlayed??st.minutesPlayed??st.minutes), pir = fpLine(st);
-          const name = pname(line.player||line.person);
-          if(name && s>0 && isFinite(pir)) rows.push({raw:name, team, opp, game:g.game, pir, min:Math.round(s/6)/10, status:'live', asof:new Date().toISOString()});
-        }
+      // the live box score (live.euroleague.net, built for games in progress, cached 60 s); the v2 stats feed stays
+      // empty until a game is over, so it is only the fallback
+      const lc = o => Object.fromEntries(Object.entries(o||{}).map(([k,v])=>[k[0].toLowerCase()+k.slice(1), v]));
+      let rows = [], tot = null, live = null, q = 0;
+      const r1 = await fetch(`${LEGACY}?gamecode=${g.game}&seasoncode=E2026`, {cache:'no-store'}).catch(()=>null);
+      const x = r1 && r1.ok ? await r1.json().catch(()=>null) : null;
+      if(x && Array.isArray(x.Stats) && x.Stats.length===2){
+        x.Stats.forEach((sd, i)=>{ const team = i===0 ? g.home : g.away, opp = i===0 ? g.away : g.home;
+          for(const pl of sd.PlayersStats||[]){
+            const st = lc(pl), sc = secs(String(pl.Minutes||'').trim()), pir = fpLine(st), name = String(pl.Player||'').trim();
+            if(name && sc>0 && isFinite(pir)) rows.push({raw:name, team, opp, game:g.game, pir, min:Math.round(sc/6)/10, status:x.Live===false?'final':'live', asof:new Date().toISOString()});
+          } });
+        const t0 = x.Stats[0].totr, t1 = x.Stats[1].totr;
+        if(t0 && t1 && t0.Points!=null) tot = {hs:+t0.Points, as:+t1.Points, el:secs(String(t0.Minutes||'').trim())/5};
+        live = x.Live;
+        (x.ByQuarter||[]).forEach(t=>{ [1,2,3,4].forEach(i=>{ if(t['Quarter'+i]) q = Math.max(q, i); }); });
       }
+      if(!rows.length){
+        const r = await fetch(API+g.game+'/stats', {cache:'no-store'}); if(!r.ok) continue;
+        let b = await r.json(); if(b.data && !b.local) b = b.data;
+        for(const [side,team,opp] of [['local',g.home,g.away],['road',g.away,g.home]]){
+          const sec = b[side] || b[side==='local'?'home':'away']; if(!sec) continue;
+          let pl = sec.players||sec.playerStats||[]; if(pl.data) pl = pl.data;
+          for(const line of pl){
+            const st = line.stats||line.statistics||line;
+            const sc = secs(st.timePlayed??st.minutesPlayed??st.minutes), pir = fpLine(st);
+            const name = pname(line.player||line.person);
+            if(name && sc>0 && isFinite(pir)) rows.push({raw:name, team, opp, game:g.game, pir, min:Math.round(sc/6)/10, status:'live', asof:new Date().toISOString()});
+          }
+        }
+        const tl = (b.local||{}).total, tr = (b.road||{}).total;
+        if(tl && tr && tl.points!=null) { tot = {hs:+tl.points, as:+tr.points, el:secs(tl.timePlayed)}; live = false; }
+      }
+      directFails = 0;
       if(!rows.length) continue;
       LIVE.direct.set(String(g.game), rows); changed = true;
-      // the score (and so the coaches' live points) and the game minute, from the team totals (the game header has no CORS)
-      const tl = (b.local||{}).total, tr = (b.road||{}).total;
-      if(tl && tr && tl.points!=null && tr.points!=null){
-        const el = secs(tl.timePlayed);   // the team's time = the game time
-        g.hs = +tl.points; g.as = +tr.points; g.status = 'live';
-        g.clock = isFinite(el) && el>0 ? (el>2400 ? 'הארכה' : `דקה ${Math.min(40, Math.ceil(el/60))}`) : '';
+      if(tot){   // the score (and so the coaches' live points) and where the game is
+        g.hs = tot.hs; g.as = tot.as; g.status = 'live';
+        g.clock = live===false ? 'הסתיים' : q ? `רבע ${q}` : isFinite(tot.el) && tot.el>0 ? `דקה ${Math.min(40, Math.ceil(tot.el/60))}` : '';
         WG.set(String(g.game), {hs:g.hs, as:g.as, status:g.status, clock:g.clock});
       }
     }catch(e){ directFails++; }   // three failures in a row (e.g. the feed stops allowing browsers) - rely on live.json
