@@ -416,7 +416,9 @@ const dateOnly = s => s ? new Date(s+'T12:00:00Z') : null;
 const fmtShortDate = s => s ? shortDay.format(dateOnly(s)) : '';
 const gen = new Date(M.generated_utc);
 function updateSubline(){
-  const L = LIVE.data, lu = L && L.updated_utc ? new Date(L.updated_utc) : null;
+  const L = LIVE.data, su = L && L.updated_utc ? Date.parse(L.updated_utc) : 0;
+  // the newer of the server's update and the last live read in the browser (every minute while games are on)
+  const t = Math.max(su||0, LIVE.directAt||0), lu = t ? new Date(t) : null;
   const dt = t => `${shortDate.format(t)} ${timeFmt.format(t)}`;
   // one time item per line
   $('#subline').innerHTML = [
@@ -641,7 +643,7 @@ async function pollDirect(){
       }
       directFails = 0;
       if(!rows.length) continue;
-      LIVE.direct.set(String(g.game), rows); changed = true;
+      LIVE.direct.set(String(g.game), rows); changed = true; LIVE.directAt = Date.now();
       if(tot){   // the score (and so the coaches' live points) and where the game is
         g.hs = tot.hs; g.as = tot.as; g.status = live===false ? 'final' : 'live';   // over in the live feed = final, not LIVE
         g.clock = live===false ? 'הסתיים' : q ? `רבע ${q}` : isFinite(tot.el) && tot.el>0 ? `דקה ${Math.min(40, Math.ceil(tot.el/60))}` : '';
@@ -687,7 +689,7 @@ async function pollWinner(){
       if(b.finished) rows.forEach(a=>{ a.status = 'final'; });
       g.clock = b.finished ? 'הסתיים' : b.quarter ? `רבע ${b.quarter}${b.clock?` · ${b.clock.m}:${String(b.clock.s).padStart(2,'0')}`:''}` : '';
       WG.set(String(g.game), {hs:g.hs, as:g.as, status:g.status, clock:g.clock});
-      LIVE.direct.set(String(g.game), rows); changed = true;
+      LIVE.direct.set(String(g.game), rows); changed = true; LIVE.directAt = Date.now();
     }catch(e){}
   }
   if(changed){ rebuildLive(); renderAll(); }
