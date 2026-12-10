@@ -654,7 +654,7 @@ async function pollDirect(){
       }
       directFails = 0;
       if(!rows.length) continue;
-      LIVE.direct.set(String(g.game), rows); changed = true; LIVE.directAt = Date.now();
+      LIVE.direct.set(String(g.game), rows); changed = true;
       if(tot){   // the score (and so the coaches' live points) and where the game is
         g.hs = tot.hs; g.as = tot.as; g.status = live===false ? 'final' : 'live';   // over in the live feed = final, not LIVE
         g.clock = live===false ? 'הסתיים' : q ? `רבע ${q}` : isFinite(tot.el) && tot.el>0 ? `דקה ${Math.min(40, Math.ceil(tot.el/60))}` : '';
@@ -662,7 +662,7 @@ async function pollDirect(){
       }
     }catch(e){ directFails++; }   // three failures in a row (e.g. the feed stops allowing browsers) - rely on live.json
   }
-  if(changed){ rebuildLive(); renderAll(); }
+  if(changed){ LIVE.directAt = Date.now(); rebuildLive(); renderAll(); }
 }
 setInterval(pollDirect, 60e3);
 // Israeli league: live box scores through the Worker (/wlive, public basket.co.il live stats), every minute while a game is on
@@ -700,10 +700,10 @@ async function pollWinner(){
       if(b.finished) rows.forEach(a=>{ a.status = 'final'; });
       g.clock = b.finished ? 'הסתיים' : b.quarter ? `רבע ${b.quarter}${b.clock?` · ${b.clock.m}:${String(b.clock.s).padStart(2,'0')}`:''}` : '';
       WG.set(String(g.game), {hs:g.hs, as:g.as, status:g.status, clock:g.clock});
-      LIVE.direct.set(String(g.game), rows); changed = true; LIVE.directAt = Date.now();
+      LIVE.direct.set(String(g.game), rows); changed = true;
     }catch(e){}
   }
-  if(changed){ rebuildLive(); renderAll(); }
+  if(changed){ LIVE.directAt = Date.now(); rebuildLive(); renderAll(); }
 }
 setInterval(pollWinner, 60e3);
 
@@ -923,12 +923,12 @@ function renderFixtures(){
        <button class="btn ghost" id="fxPrev" ${i<=0?'disabled':''}>→ מחזור קודם</button>
        <div><h2>מחזור ${fxRound??''}${isPred?' <span class="tag">תחזית פעילה</span>':(M.next_round!=null&&fxRound<M.next_round?' <span class="tag">הסתיים</span>':'')}</h2>
        <div class="hint">שעות לפי שעון ישראל · ${isPred?'"מוביל צפוי" = הצפי הגבוה בקבוצה · ':''}"מוביל בפועל" = ניקוד הפנטזי הגבוה בקבוצה במשחק</div></div>
-       <button class="btn ghost" id="fxNext" ${i<0||i>=rounds.length-1?'disabled':''}>מחזור הבא ←</button></div>` + (isPred ? feedHtml() : '') +
+       <button class="btn ghost" id="fxNext" ${i<0||i>=rounds.length-1?'disabled':''}>מחזור הבא ←</button></div>` +
     (fx.length ? Object.keys(groups).sort().map(k=>`<div class="day"><h3>${dayFmt.format(dateOnly(k))}</h3><div class="games">${
       groups[k].map(g=>`<div class="game ${gameStatus(g)==='final'?'played':''} ${gameStatus(g)==='live'?'is-live':''}">
         ${team(g,g.home)}
         <div class="mid">${gameMid(g)}</div>
-        ${team(g,g.away)}</div>`).join('')}</div></div>`).join('') : '<div class="empty">אין משחקים בלוח למחזור זה</div>');
+        ${team(g,g.away)}</div>`).join('')}</div></div>`).join('') : '<div class="empty">אין משחקים בלוח למחזור זה</div>') + (isPred ? feedHtml() : '');
   $('#fxPrev').onclick = ()=>{ fxRound = rounds[i-1]; renderFixtures(); };
   $('#fxNext').onclick = ()=>{ fxRound = rounds[i+1]; renderFixtures(); };
   const ft = $('#feedThr'); if(ft) ft.onchange = ()=>{ try{ localStorage.setItem(LSK('feed_thr'), ft.value); }catch(e){} renderFixtures(); };
@@ -963,6 +963,8 @@ function feedUpdate(){
     snap.g[g.game] = g.status;
     snap.c[g.game+'|'+g.home] = coachPtsFromScore(g.hs, g.as); snap.c[g.game+'|'+g.away] = coachPtsFromScore(g.as, g.hs); });
   const o = FEED.snap;
+  // a player, coach or game missing from this reading keeps its last value (never a jump from 0 when it reappears)
+  if(o) ['p','c','g'].forEach(x=>{ snap[x] = {...(o[x]||{}), ...snap[x]}; });
   if(o){
     const ch = [], ev = [];
     for(const k in snap.p){ const d = snap.p[k] - (o.p[k]||0); if(d) ch.push({k, d, v:snap.p[k]}); }
@@ -1001,7 +1003,7 @@ function feedHtml(){
     return `<div class="fb"><div class="fh">${it.from?`${tm(it.from)}–${tm(it.t)} (מאז העדכון הקודם)`:tm(it.t)}</div>${ev.join('')}${head}${rest.length?`<details><summary>עוד ${rest.length} ▾</summary>${rest.map(x=>x.h).join('')}</details>`:''}</div>`;
   }).filter(Boolean);
   const opt = v => `<option value="${v}" ${thr===v?'selected':''}>${v?`${v}%+ אחזקה`:'כולם'}</option>`;
-  return `<div class="card feed" style="margin-bottom:16px">
+  return `<div class="card feed" style="margin-top:16px">
     <h2>פיד לייב · מחזור ${FEED.round}</h2>
     <div class="fctl">הצג: <select id="feedThr">${[5,10,20,0].map(opt).join('')}</select> ${mine.size?'· ⭐ = הקבוצה שלך (מוצגת תמיד)':''}</div>
     <div class="hint">כל עדכון לייב (בערך כל דקה): מי השתנה, כמה יש לו עכשיו והצפי שלו. נשמר במכשיר הזה עד סוף המחזור; כשהאתר סגור, השינויים מצטברים לשורה אחת.</div>
