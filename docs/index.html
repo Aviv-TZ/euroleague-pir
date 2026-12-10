@@ -945,6 +945,9 @@ function feedSave(){
     for(let i=localStorage.length-1;i>=0;i--){ const k = localStorage.key(i);   // older rounds' feeds
       if(k && k.startsWith(LSK('feed_')) && k!==feedKey(FEED.round) && k!==LSK('feed_thr')) localStorage.removeItem(k); } }catch(e){}
 }
+// the site has moved on to a later round: the finished round's feed is deleted from this device
+try{ for(let i=localStorage.length-1;i>=0;i--){ const k = localStorage.key(i), m = k && k.match(new RegExp('^'+LSK('feed_')+'(\\d+)$'));
+  if(m && M.next_round!=null && +m[1] < M.next_round) localStorage.removeItem(k); } }catch(e){}
 function feedUpdate(){
   const L = LIVE.data; if(!L || M.next_round==null || L.round!==M.next_round) return;
   if(!(L.games||[]).some(g=>g.status!=='scheduled')) return;   // the round has not started
