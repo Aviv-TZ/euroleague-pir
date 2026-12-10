@@ -780,8 +780,14 @@ function actualTopTable(){
   const k = MODELS[0].k, byRaw = new Map(P.map(p=>[akey(p.raw,p.team),p]));
   const predOf = (a, p) => prevMode ? (a.pred!=null ? {pir:a.pred, rank:a.pred_rank} : null) : (p && p.ranked ? p.m[k] : null);
   const nextOfTeam = t => { const L = LIVE.data; if(prevMode) return teamNext(t);
-    const done = L && (L.games||[]).some(g=>g.status==='final' && (g.home===t||g.away===t));
-    return done ? teamNext(t) : null; };
+    // the team's game in this round is over: by the server, or by the live feed read in the browser ('הסתיים')
+    const cg = L && (L.games||[]).find(g=>(g.home===t||g.away===t) && (g.status==='final' || (g.status==='live' && g.clock==='הסתיים')));
+    if(!cg) return null;
+    const nx = teamNext(t);
+    if(nx && !(nx.utc && cg.utc && nx.utc <= cg.utc)) return nx;
+    // the server has not caught up yet (its "next game" is still this one): the team's next game in the schedule
+    const g2 = ((L && L.schedule)||[]).filter(g=>(g.home===t||g.away===t) && g.utc && g.utc > cg.utc).sort((a,b)=>a.utc.localeCompare(b.utc))[0];
+    return g2 ? {vs: g2.home===t ? g2.away : g2.home, venue: g2.home===t ? 'Home' : 'Away', round: g2.round, date: g2.date, utc: g2.utc} : null; };
   return `<div class="card" style="margin-top:16px">
     <h2>טופ 15 בפועל · מחזור ${prevMode?PREV.data.round:LIVE.round}</h2>
     <div class="hint">${prevMode?`המחזור הסתיים · יוחלף בטבלה החיה כשמחזור ${M.next_round} יתחיל`:LIVE.roundDone?'המחזור הסתיים':`${LIVE.nFinal} שחקנים סיימו, ${LIVE.nPlayed-LIVE.nFinal} משחקים עכשיו · LIVE = משחק בעיצומו`} · מקום חזוי = המקום בדירוג החיזוי של המחזור</div>
