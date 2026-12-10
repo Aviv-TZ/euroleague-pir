@@ -158,9 +158,9 @@ tbody tr:hover{background:var(--panel2)}
 .feed .fb{border-top:1px solid var(--line);padding:8px 0}
 .feed .fb:first-of-type{border-top:0}
 .feed .fh{color:var(--muted);font-size:12px;margin-bottom:4px}
-.feed .fl{font-size:13px;line-height:1.7}
+.feed .fl{font-size:13px;line-height:1.6;margin:5px 0}
 .feed .fl .up{color:var(--good);font-weight:700} .feed .fl .down{color:var(--bad);font-weight:700}
-.feed .fl small{color:var(--muted)} .feed .fl .me{font-weight:700}
+.feed .fl small{color:var(--muted);display:block;font-size:11.5px;line-height:1.5} .feed .fl .me{font-weight:700}
 .feed .fe{font-size:13px;line-height:1.7}
 .feed details summary{cursor:pointer;color:var(--muted);font-size:12px;list-style:none}
 .feed details summary::-webkit-details-marker{display:none}
@@ -938,16 +938,16 @@ function renderFixtures(){
 // ---------- Live feed (board tab): what changed in each live update ----------
 // kept on this device for the round; each update is diffed against the previous one
 const FEED = {round:null, at:0, snap:null, items:[]};
-const feedKey = r => LSK('feed_'+r);
+const feedKey = r => LSK('feed2_'+r);
 function feedThr(){ try{ const v = localStorage.getItem(LSK('feed_thr')); return v==null ? 5 : +v; }catch(e){ return 5; } }
 function feedSave(){
   try{ localStorage.setItem(feedKey(FEED.round), JSON.stringify(FEED));
     for(let i=localStorage.length-1;i>=0;i--){ const k = localStorage.key(i);   // older rounds' feeds
-      if(k && k.startsWith(LSK('feed_')) && k!==feedKey(FEED.round) && k!==LSK('feed_thr')) localStorage.removeItem(k); } }catch(e){}
+      if(k && (k.startsWith(LSK('feed_')) || k.startsWith(LSK('feed2_'))) && k!==feedKey(FEED.round) && k!==LSK('feed_thr')) localStorage.removeItem(k); } }catch(e){}
 }
 // the site has moved on to a later round: the finished round's feed is deleted from this device
-try{ for(let i=localStorage.length-1;i>=0;i--){ const k = localStorage.key(i), m = k && k.match(new RegExp('^'+LSK('feed_')+'(\\d+)$'));
-  if(m && M.next_round!=null && +m[1] < M.next_round) localStorage.removeItem(k); } }catch(e){}
+try{ for(let i=localStorage.length-1;i>=0;i--){ const k = localStorage.key(i), m = k && k.match(new RegExp('^'+LSK('feed2?_')+'(\\d+)$'));
+  if(m && (k.startsWith(LSK('feed_')) || (M.next_round!=null && +m[1] < M.next_round))) localStorage.removeItem(k); } }catch(e){}   // (feed_: the first version)
 function feedUpdate(){
   const L = LIVE.data; if(!L || M.next_round==null || L.round!==M.next_round) return;
   if(!(L.games||[]).some(g=>g.status!=='scheduled')) return;   // the round has not started
@@ -957,6 +957,7 @@ function feedUpdate(){
   }
   const t = Math.max(Date.parse(L.updated_utc)||0, LIVE.directAt||0);
   if(t <= FEED.at) return;   // nothing newer than what the feed has seen (e.g. an older server file right after a reload)
+  if(!FEED.snap && Date.now() - t > 10*60e3) return;   // a new feed starts from a fresh reading only (an old file would turn whole totals into one jump)
   const snap = {p:{}, c:{}, g:{}};
   (LIVE.rows||[]).forEach(a=>{ snap.p[a.raw+'|'+a.team] = a.pir; });
   (L.games||[]).forEach(g=>{ if(g.status==='scheduled' || g.hs==null || g.as==null) return;
@@ -994,10 +995,11 @@ function feedHtml(){
       const nm = x.c ? `מאמן ${esc(p ? (p.he||p.raw||'') : team)}` : esc(p ? p.name : fmtRaw(raw));
       const pm = !x.c && p && p.ranked && p.m ? p.m[k] : null;
       const cf = x.c && p ? coachFp(p) : null;
-      const pred = pm ? ` · צפי ${f(pm.pir,1)} (מקום ${pm.rank})` : cf!=null ? ` · צפי ${f(cf,1)}` : '';
-      return {me, ad:Math.abs(x.d), h:`<div class="fl">${me?'⭐ ':''}<span class="${me?'me':''} ${p&&!x.c?'pl':''}" ${p&&!x.c?`data-id="${p.id}"`:''}>${nm}</span> ${sg(x.d)} → <bdi dir="ltr">${x.c&&x.v>0?'+':''}${f(x.v,0)}</bdi><small> · ${tName(team)}${own!=null?` · ${own<1?f(own,1):f(own,0)}% אחזקה`:''}${pred}</small></div>`};
+      const n = v => `<bdi dir="ltr">${v}</bdi>`;   // every number and Latin name isolated: no mixing with the Hebrew around it
+      const pred = pm ? ` · צפי ${n(f(pm.pir,1))} · מקום חזוי ${n(pm.rank)}` : cf!=null ? ` · צפי ${n(f(cf,1))}` : '';
+      return {me, ad:Math.abs(x.d), h:`<div class="fl">${me?'⭐ ':''}<bdi class="${me?'me':''} ${p&&!x.c?'pl':''}" ${p&&!x.c?`data-id="${p.id}"`:''}>${nm}</bdi> ${sg(x.d)} · עכשיו ${n((x.c&&x.v>0?'+':'')+f(x.v,0))}<small><bdi>${tName(team)}</bdi>${own!=null?` · אחזקה ${n((own<1?f(own,1):f(own,0))+'%')}`:''}${pred}</small></div>`};
     }).filter(Boolean).sort((a,b)=>(b.me-a.me) || (b.ad-a.ad));
-    const ev = it.ev.map(e=>`<div class="fe">🏁 הסתיים: ${tName(e.h)} <b><bdi>${e.hs}</bdi></b>, ${tName(e.a)} <b><bdi>${e.as}</bdi></b></div>`);
+    const ev = it.ev.map(e=>`<div class="fe">🏁 הסתיים: <bdi>${tName(e.h)}</bdi> <b><bdi dir="ltr">${e.hs}</bdi></b> · <bdi>${tName(e.a)}</bdi> <b><bdi dir="ltr">${e.as}</bdi></b></div>`);
     if(!lines.length && !ev.length) return '';
     const N = 6, head = lines.slice(0,N).map(x=>x.h).join(''), rest = lines.slice(N);
     return `<div class="fb"><div class="fh">${it.from?`${tm(it.from)}–${tm(it.t)} (מאז העדכון הקודם)`:tm(it.t)}</div>${ev.join('')}${head}${rest.length?`<details><summary>עוד ${rest.length} ▾</summary>${rest.map(x=>x.h).join('')}</details>`:''}</div>`;
