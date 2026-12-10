@@ -155,6 +155,16 @@ tbody tr:hover{background:var(--panel2)}
 .game.is-live{border-color:#ff6b6b88}
 .game .t small.lead-final{color:var(--good)}
 .game .t small.lead-live{color:#ff8b8b}
+.feed .fb{border-top:1px solid var(--line);padding:8px 0}
+.feed .fb:first-of-type{border-top:0}
+.feed .fh{color:var(--muted);font-size:12px;margin-bottom:4px}
+.feed .fl{font-size:13px;line-height:1.7}
+.feed .fl .up{color:var(--good);font-weight:700} .feed .fl .down{color:var(--bad);font-weight:700}
+.feed .fl small{color:var(--muted)} .feed .fl .me{font-weight:700}
+.feed .fe{font-size:13px;line-height:1.7}
+.feed details summary{cursor:pointer;color:var(--muted);font-size:12px;list-style:none}
+.feed details summary::-webkit-details-marker{display:none}
+.feed .fctl{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0 4px;font-size:12.5px;color:var(--muted)}
 /* top15 actual column + hits table */
 td.act small{display:block;font-size:11px;color:var(--muted);margin-top:2px;white-space:nowrap}
 td.act .up{color:var(--good)} td.act .down{color:var(--bad)}
@@ -912,7 +922,7 @@ function renderFixtures(){
        <button class="btn ghost" id="fxPrev" ${i<=0?'disabled':''}>→ מחזור קודם</button>
        <div><h2>מחזור ${fxRound??''}${isPred?' <span class="tag">תחזית פעילה</span>':(M.next_round!=null&&fxRound<M.next_round?' <span class="tag">הסתיים</span>':'')}</h2>
        <div class="hint">שעות לפי שעון ישראל · ${isPred?'"מוביל צפוי" = הצפי הגבוה בקבוצה · ':''}"מוביל בפועל" = ניקוד הפנטזי הגבוה בקבוצה במשחק</div></div>
-       <button class="btn ghost" id="fxNext" ${i<0||i>=rounds.length-1?'disabled':''}>מחזור הבא ←</button></div>` +
+       <button class="btn ghost" id="fxNext" ${i<0||i>=rounds.length-1?'disabled':''}>מחזור הבא ←</button></div>` + (isPred ? feedHtml() : '') +
     (fx.length ? Object.keys(groups).sort().map(k=>`<div class="day"><h3>${dayFmt.format(dateOnly(k))}</h3><div class="games">${
       groups[k].map(g=>`<div class="game ${gameStatus(g)==='final'?'played':''} ${gameStatus(g)==='live'?'is-live':''}">
         ${team(g,g.home)}
@@ -920,7 +930,78 @@ function renderFixtures(){
         ${team(g,g.away)}</div>`).join('')}</div></div>`).join('') : '<div class="empty">אין משחקים בלוח למחזור זה</div>');
   $('#fxPrev').onclick = ()=>{ fxRound = rounds[i-1]; renderFixtures(); };
   $('#fxNext').onclick = ()=>{ fxRound = rounds[i+1]; renderFixtures(); };
+  const ft = $('#feedThr'); if(ft) ft.onchange = ()=>{ try{ localStorage.setItem(LSK('feed_thr'), ft.value); }catch(e){} renderFixtures(); };
   $('#fixtures').querySelectorAll('.pl').forEach(el=>{el.style.cursor='pointer'; el.onclick=()=>openPlayer(+el.dataset.id);});
+}
+
+// ---------- Live feed (board tab): what changed in each live update ----------
+// kept on this device for the round; each update is diffed against the previous one
+const FEED = {round:null, at:0, snap:null, items:[]};
+const feedKey = r => LSK('feed_'+r);
+function feedThr(){ try{ const v = localStorage.getItem(LSK('feed_thr')); return v==null ? 5 : +v; }catch(e){ return 5; } }
+function feedSave(){
+  try{ localStorage.setItem(feedKey(FEED.round), JSON.stringify(FEED));
+    for(let i=localStorage.length-1;i>=0;i--){ const k = localStorage.key(i);   // older rounds' feeds
+      if(k && k.startsWith(LSK('feed_')) && k!==feedKey(FEED.round) && k!==LSK('feed_thr')) localStorage.removeItem(k); } }catch(e){}
+}
+function feedUpdate(){
+  const L = LIVE.data; if(!L || M.next_round==null || L.round!==M.next_round) return;
+  if(!(L.games||[]).some(g=>g.status!=='scheduled')) return;   // the round has not started
+  if(FEED.round!==L.round){
+    let j = null; try{ j = JSON.parse(localStorage.getItem(feedKey(L.round))||'null'); }catch(e){}
+    Object.assign(FEED, j && j.round===L.round ? j : {round:L.round, at:0, snap:null, items:[]});
+  }
+  const t = Math.max(Date.parse(L.updated_utc)||0, LIVE.directAt||0);
+  if(t <= FEED.at) return;   // nothing newer than what the feed has seen (e.g. an older server file right after a reload)
+  const snap = {p:{}, c:{}, g:{}};
+  (LIVE.rows||[]).forEach(a=>{ snap.p[a.raw+'|'+a.team] = a.pir; });
+  (L.games||[]).forEach(g=>{ if(g.status==='scheduled' || g.hs==null || g.as==null) return;
+    snap.g[g.game] = g.status;
+    snap.c[g.game+'|'+g.home] = coachPtsFromScore(g.hs, g.as); snap.c[g.game+'|'+g.away] = coachPtsFromScore(g.as, g.hs); });
+  const o = FEED.snap;
+  if(o){
+    const ch = [], ev = [];
+    for(const k in snap.p){ const d = snap.p[k] - (o.p[k]||0); if(d) ch.push({k, d, v:snap.p[k]}); }
+    for(const k in snap.c){ const d = snap.c[k] - (o.c[k]||0); if(d) ch.push({k, d, v:snap.c[k], c:1}); }
+    (L.games||[]).forEach(g=>{ if(snap.g[g.game]==='final' && o.g[g.game]!=='final') ev.push({h:g.home, a:g.away, hs:g.hs, as:g.as}); });
+    if(ch.length || ev.length){
+      FEED.items.push({t, from: t-FEED.at > 5*60e3 ? FEED.at : 0, ch, ev});
+      if(FEED.items.length > 400) FEED.items.splice(0, FEED.items.length-400);
+    }
+  }
+  FEED.snap = snap; FEED.at = t; feedSave();
+}
+function feedHtml(){
+  if(FEED.round==null || FEED.round!==M.next_round || !FEED.snap) return '';
+  const thr = feedThr(), k = MODELS[0].k;
+  const byRaw = new Map(P.map(p=>[akey(p.raw,p.team),p]));
+  const mine = new Set([...(MT.sq||[]).map(x=>x.s5id), MT.coach && MT.coach.s5id].filter(x=>x!=null));
+  const coachOf = t => (D.coaches||[]).find(c=>c.team===t);
+  const tm = d => timeFmt.format(new Date(d));
+  const sg = d => `<b class="${d>0?'up':'down'}"><bdi dir="ltr">${d>0?'+':''}${f(d,0)}</bdi></b>`;
+  const blocks = [...FEED.items].reverse().map(it=>{
+    const lines = it.ch.map(x=>{
+      const [a, team] = x.k.split('|'), raw = x.c ? null : a;
+      const p = x.c ? coachOf(team) : byRaw.get(akey(raw, team));
+      const own = p ? ownPct(p) : null, me = !!(p && p.s5id!=null && mine.has(p.s5id));
+      if(!(me || thr===0 || (own!=null && own>=thr))) return null;
+      const nm = x.c ? `מאמן ${esc(p ? (p.he||p.raw||'') : team)}` : esc(p ? p.name : fmtRaw(raw));
+      const pm = !x.c && p && p.ranked && p.m ? p.m[k] : null;
+      const cf = x.c && p ? coachFp(p) : null;
+      const pred = pm ? ` · צפי ${f(pm.pir,1)} (מקום ${pm.rank})` : cf!=null ? ` · צפי ${f(cf,1)}` : '';
+      return {me, ad:Math.abs(x.d), h:`<div class="fl">${me?'⭐ ':''}<span class="${me?'me':''} ${p&&!x.c?'pl':''}" ${p&&!x.c?`data-id="${p.id}"`:''}>${nm}</span> ${sg(x.d)} → <bdi dir="ltr">${x.c&&x.v>0?'+':''}${f(x.v,0)}</bdi><small> · ${tName(team)}${own!=null?` · ${own<1?f(own,1):f(own,0)}% אחזקה`:''}${pred}</small></div>`};
+    }).filter(Boolean).sort((a,b)=>(b.me-a.me) || (b.ad-a.ad));
+    const ev = it.ev.map(e=>`<div class="fe">🏁 הסתיים: ${tName(e.h)} <b><bdi>${e.hs}</bdi></b>, ${tName(e.a)} <b><bdi>${e.as}</bdi></b></div>`);
+    if(!lines.length && !ev.length) return '';
+    const N = 6, head = lines.slice(0,N).map(x=>x.h).join(''), rest = lines.slice(N);
+    return `<div class="fb"><div class="fh">${it.from?`${tm(it.from)}–${tm(it.t)} (מאז העדכון הקודם)`:tm(it.t)}</div>${ev.join('')}${head}${rest.length?`<details><summary>עוד ${rest.length} ▾</summary>${rest.map(x=>x.h).join('')}</details>`:''}</div>`;
+  }).filter(Boolean);
+  const opt = v => `<option value="${v}" ${thr===v?'selected':''}>${v?`${v}%+ אחזקה`:'כולם'}</option>`;
+  return `<div class="card feed" style="margin-bottom:16px">
+    <h2>פיד לייב · מחזור ${FEED.round}</h2>
+    <div class="fctl">הצג: <select id="feedThr">${[5,10,20,0].map(opt).join('')}</select> ${mine.size?'· ⭐ = הקבוצה שלך (מוצגת תמיד)':''}</div>
+    <div class="hint">כל עדכון לייב (בערך כל דקה): מי השתנה, כמה יש לו עכשיו והצפי שלו. נשמר במכשיר הזה עד סוף המחזור; כשהאתר סגור, השינויים מצטברים לשורה אחת.</div>
+    ${blocks.length ? blocks.slice(0,120).join('') : '<div class="note">עוד אין שינויים להציג – הפיד מתחיל מהעדכון הבא</div>'}</div>`;
 }
 
 // ---------- E. Opponents by position ----------
@@ -2751,7 +2832,7 @@ $('#foot').innerHTML = SITE.league==='winner' ?
 
 makeSearch($('#mainSearch'),'חפש שחקן… (שם באנגלית/עברית או קבוצה)', p=>openPlayer(p.id), ()=>new Set());
 function renderAll(){
-  updateSubline(); renderTops(); renderFixtures(); renderOpp(); renderFdr(); renderBuild();
+  feedUpdate(); updateSubline(); renderTops(); renderFixtures(); renderOpp(); renderFdr(); renderBuild();
   if(MT.sq && !MT.loading && mtActive()){ const ae0 = document.activeElement;
     if((dayDone()?1:0) !== (MT.off||0)) mtCompute();
     else if(!(ae0 && ae0.id==='mtName')) renderMyTeam(); }
