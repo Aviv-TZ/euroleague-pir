@@ -1294,7 +1294,12 @@ function oppNR(team){
 const oppTxt = o => o ? vsTxt(o.venue, o.opp) : '';
 // the round being projected has started / has at least one finished game
 function roundStarted(){ const L = LIVE.data; return !!(L && L.round===M.next_round && (L.games||[]).some(g=>g.status!=='scheduled')); }
-function dayDone(){ const L = LIVE.data; return !!(L && L.round===M.next_round && (L.games||[]).some(g=>g.status==='final')); }
+// the coming round is locked: its deadline (half an hour before its first game) has passed, or a game of it is over.
+// From then on transfers (My Team, simulator) are for the round after it.
+function dayDone(){ const L = LIVE.data; if(!(L && L.round===M.next_round)) return false;
+  const gs = L.games||[]; if(gs.some(g=>g.status==='final')) return true;
+  const t0 = Math.min(...gs.map(g=>Date.parse(g.utc)).filter(isFinite));
+  return isFinite(t0) && Date.now() >= t0 - 30*60e3; }
 async function loadNext(){
   if(location.protocol==='file:') return;
   const get = u => fetch(u, {cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);
