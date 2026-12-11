@@ -255,7 +255,8 @@ export default {
           return (((box[s + 'Team'] || {}).players) || []).filter(p => secs(p.minutes) > 0).map(p => ({
             name: names.get(String(p.playerId)) || '', sec: secs(p.minutes), pts: n(p.points), oreb: n(p.reb_o), dreb: n(p.reb_d), ast: n(p.ast),
             stl: n(p.stl), blk: n(p.blk), to: n(p.to), f: n(p.f), fd: n(p.f_drawn),
-            miss: n(p.fg_2mis) + n(p.fg_3mis) + n(p.ft_mis), on: !!p.onCourt }));
+            miss: n(p.fg_2mis) + n(p.fg_3mis) + n(p.ft_mis), on: !!p.onCourt,
+            m2: n(p.fg_2m), x2: n(p.fg_2mis), m3: n(p.fg_3m), x3: n(p.fg_3mis), m1: n(p.ft_m), x1: n(p.ft_mis) }));   // shot types: the site's live feed lists what each point change came from
         };
         const out = { game: id, asof: d.timestamp || null, finished: !!gi.gameFinished, quarter: gi.currentQuarter ?? null,
                       clock: gi.currentQuarterTime || null, hs: n(bg.homeScore), as: n(bg.awayScore),

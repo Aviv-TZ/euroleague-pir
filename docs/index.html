@@ -160,7 +160,7 @@ tbody tr:hover{background:var(--panel2)}
 .feed .fh{color:var(--muted);font-size:12px;margin-bottom:4px}
 .feed .fl{font-size:13px;line-height:1.6;margin:5px 0}
 .feed .fl .up{color:var(--good);font-weight:700} .feed .fl .down{color:var(--bad);font-weight:700}
-.feed .fl small{color:var(--muted);display:block;font-size:11.5px;line-height:1.5} .feed .fl .me{font-weight:700}
+.feed .fl .fw{color:var(--text)} .feed .fl small{color:var(--muted);display:block;font-size:11.5px;line-height:1.5} .feed .fl .me{font-weight:700}
 .feed .fe{font-size:13px;line-height:1.7}
 .feed details summary{cursor:pointer;color:var(--muted);font-size:12px;list-style:none}
 .feed details summary::-webkit-details-marker{display:none}
@@ -526,8 +526,8 @@ function rebuildLive(){
     LIVE.direct.forEach((v,g)=>{ if(!per.some(a=>String(a.game)===String(g))) per.push(...v); });
     const agg = new Map();
     per.forEach(a=>{ const k = a.raw+'|'+a.team, o = agg.get(k);
-      if(!o) agg.set(k, {...a, games:1});
-      else { o.pir += a.pir; o.min = Math.round(((o.min||0)+(a.min||0))*10)/10; o.games++; o.opp = [o.opp, a.opp].filter(Boolean).join(' + ');
+      if(!o) agg.set(k, {...a, games:1, s:a.s?{...a.s}:null});
+      else { o.pir += a.pir; o.s = o.s && a.s ? Object.fromEntries(Object.keys(o.s).map(q=>[q, o.s[q]+(a.s[q]||0)])) : null; o.min = Math.round(((o.min||0)+(a.min||0))*10)/10; o.games++; o.opp = [o.opp, a.opp].filter(Boolean).join(' + ');
              if(a.status==='live'){ o.status='live'; o.game=a.game; o.asof=a.asof; } } });
     rows = [...agg.values()];
     rows.sort((a,b)=>b.pir-a.pir); rows.forEach(a=>{ a.rank = 1+rows.filter(b=>b.pir>a.pir).length; });
@@ -629,7 +629,11 @@ async function pollDirect(){
         x.Stats.forEach((sd, i)=>{ const team = i===0 ? g.home : g.away, opp = i===0 ? g.away : g.home;
           for(const pl of sd.PlayersStats||[]){
             const st = lc(pl), sc = secs(String(pl.Minutes||'').trim()), pir = fpLine(st), name = String(pl.Player||'').trim();
-            if(name && sc>0 && isFinite(pir)) rows.push({raw:name, team, opp, game:g.game, pir, min:Math.round(sc/6)/10, status:x.Live===false?'final':'live', asof:new Date().toISOString()});
+            const nv = k => +pl[k] || 0;
+            const sx = {pts:nv('Points'), m2:nv('FieldGoalsMade2'), x2:nv('FieldGoalsAttempted2')-nv('FieldGoalsMade2'), m3:nv('FieldGoalsMade3'), x3:nv('FieldGoalsAttempted3')-nv('FieldGoalsMade3'),
+                        m1:nv('FreeThrowsMade'), x1:nv('FreeThrowsAttempted')-nv('FreeThrowsMade'), reb:nv('TotalRebounds'), ast:nv('Assistances'), stl:nv('Steals'),
+                        blk:nv('BlocksFavour'), to:nv('Turnovers'), pf:nv('FoulsCommited'), fd:nv('FoulsReceived')};
+            if(name && sc>0 && isFinite(pir)) rows.push({raw:name, team, opp, game:g.game, pir, min:Math.round(sc/6)/10, status:x.Live===false?'final':'live', asof:new Date().toISOString(), s:sx});
           } });
         const t0 = x.Stats[0].totr, t1 = x.Stats[1].totr;
         if(t0 && t1 && t0.Points!=null) tot = {hs:+t0.Points, as:+t1.Points, el:secs(String(t0.Minutes||'').trim())/5};
@@ -695,7 +699,10 @@ async function pollWinner(){
         P.forEach(q=>{ if(q.team!==team) return; const d = edits(k, loose(q.raw)); if(d < bd){ bd = d; best = q.raw; } });
         return k.length >= 6 && bd <= 2 ? best : null; };
       for(const [side,team,opp] of [['home',g.home,g.away],['away',g.away,g.home]])
-        for(const p of b[side]||[]) rows.push({raw:ours.get(loose(p.name)+'|'+team) || near(p.name, team) || wkey(p.name), team, opp, game:String(g.game), pir:fpW(p), min:Math.round(p.sec/6)/10, status:'live', asof:b.asof||new Date().toISOString()});
+        for(const p of b[side]||[]){
+          const sx = {pts:p.pts, reb:p.oreb+p.dreb, ast:p.ast, stl:p.stl, blk:p.blk, to:p.to, pf:p.f, fd:p.fd};
+          if(p.m2!=null) Object.assign(sx, {m2:p.m2, x2:p.x2, m3:p.m3, x3:p.x3, m1:p.m1, x1:p.x1}); else sx.xs = p.miss;
+          rows.push({raw:ours.get(loose(p.name)+'|'+team) || near(p.name, team) || wkey(p.name), team, opp, game:String(g.game), pir:fpW(p), min:Math.round(p.sec/6)/10, status:'live', asof:b.asof||new Date().toISOString(), s:sx}); }
       g.hs = b.hs; g.as = b.as; g.status = b.finished ? 'final' : 'live';   // over in the live feed = final, not LIVE
       if(b.finished) rows.forEach(a=>{ a.status = 'final'; });
       g.clock = b.finished ? 'הסתיים' : b.quarter ? `רבע ${b.quarter}${b.clock?` · ${b.clock.m}:${String(b.clock.s).padStart(2,'0')}`:''}` : '';
@@ -948,6 +955,24 @@ function feedSave(){
 // the site has moved on to a later round: the finished round's feed is deleted from this device
 try{ for(let i=localStorage.length-1;i>=0;i--){ const k = localStorage.key(i), m = k && k.match(new RegExp('^'+LSK('feed2?_')+'(\\d+)$'));
   if(m && (k.startsWith(LSK('feed_')) || (M.next_round!=null && +m[1] < M.next_round))) localStorage.removeItem(k); } }catch(e){}   // (feed_: the first version)
+// what made the points change: the stat line now minus the one before ('שלשה, ריבאונד ועבירה')
+const ST_HE = [['pts','נק׳','נק׳'],['m3','שלשה','שלשות'],['m2','סל','סלים'],['m1','זריקת עונשין','זריקות עונשין'],['reb','ריבאונד','ריבאונדים'],['ast','אסיסט','אסיסטים'],
+  ['stl','חטיפה','חטיפות'],['blk','חסימה','חסימות'],['fd','עבירה שספג','עבירות שספג'],
+  ['x3','החטאה מ-3','החטאות מ-3'],['x2','החטאה מ-2','החטאות מ-2'],['x1','החטאה מהקו','החטאות מהקו'],['xs','החטאה','החטאות'],
+  ['to','איבוד','איבודים'],['pf','עבירה','עבירות']];
+function statTxt(a, b, fresh){
+  if(!b) return ''; if(!a){ if(!fresh) return ''; a = {}; }   // a player who has just come in: everything so far
+  const d = q => (b[q]||0) - (a[q]||0);
+  if(ST_HE.some(([q])=>d(q) < 0)) return 'תיקון סטטיסטיקה';
+  const shots = b.m2!=null;   // without shot types (Winner, older Worker): the points themselves
+  const parts = ST_HE.filter(([q])=>!(q==='pts' && shots) && !(shots && q==='xs') && d(q) > 0)
+    .map(([q,one,many])=>{ const n = d(q); return q==='pts' ? `${n} נק׳` : n===1 ? one : `${n} ${many}`; });
+  const tens = x => ['pts','reb','ast','stl','blk'].filter(q=>(x[q]||0)>=10).length, bn = t => t>=3?20:t>=2?10:0;
+  const bo = bn(tens(b)) - bn(tens(a)); if(bo > 0) parts.push(`בונוס ${bn(tens(b))===20?'טריפל-דאבל':'דאבל-דאבל'} (+${bo})`);
+  if(!parts.length) return '';
+  const last = parts[parts.length-1];
+  return parts.length===1 ? last : parts.slice(0,-1).join(', ')+(/^\d/.test(last)?' ו-':' ו')+last;
+}
 function feedUpdate(){
   const L = LIVE.data; if(!L || M.next_round==null || L.round!==M.next_round) return;
   if(!(L.games||[]).some(g=>g.status!=='scheduled')) return;   // the round has not started
@@ -958,17 +983,17 @@ function feedUpdate(){
   const t = Math.max(Date.parse(L.updated_utc)||0, LIVE.directAt||0);
   if(t <= FEED.at) return;   // nothing newer than what the feed has seen (e.g. an older server file right after a reload)
   if(!FEED.snap && Date.now() - t > 10*60e3) return;   // a new feed starts from a fresh reading only (an old file would turn whole totals into one jump)
-  const snap = {p:{}, c:{}, g:{}};
-  (LIVE.rows||[]).forEach(a=>{ snap.p[a.raw+'|'+a.team] = a.pir; });
+  const snap = {p:{}, c:{}, g:{}, s:{}};
+  (LIVE.rows||[]).forEach(a=>{ snap.p[a.raw+'|'+a.team] = a.pir; if(a.s) snap.s[a.raw+'|'+a.team] = a.s; });
   (L.games||[]).forEach(g=>{ if(g.status==='scheduled' || g.hs==null || g.as==null) return;
     snap.g[g.game] = g.status;
     snap.c[g.game+'|'+g.home] = coachPtsFromScore(g.hs, g.as); snap.c[g.game+'|'+g.away] = coachPtsFromScore(g.as, g.hs); });
   const o = FEED.snap;
   // a player, coach or game missing from this reading keeps its last value (never a jump from 0 when it reappears)
-  if(o) ['p','c','g'].forEach(x=>{ snap[x] = {...(o[x]||{}), ...snap[x]}; });
+  if(o) ['p','c','g','s'].forEach(x=>{ snap[x] = {...(o[x]||{}), ...snap[x]}; });
   if(o){
     const ch = [], ev = [];
-    for(const k in snap.p){ const d = snap.p[k] - (o.p[k]||0); if(d) ch.push({k, d, v:snap.p[k]}); }
+    for(const k in snap.p){ const d = snap.p[k] - (o.p[k]||0); if(d) ch.push({k, d, v:snap.p[k], w:statTxt((o.s||{})[k], snap.s[k], o.p[k]==null)}); }
     for(const k in snap.c){ const d = snap.c[k] - (o.c[k]||0); if(d) ch.push({k, d, v:snap.c[k], c:1}); }
     (L.games||[]).forEach(g=>{ if(snap.g[g.game]==='final' && o.g[g.game]!=='final') ev.push({h:g.home, a:g.away, hs:g.hs, as:g.as}); });
     if(ch.length || ev.length){
@@ -997,7 +1022,7 @@ function feedHtml(){
       const cf = x.c && p ? coachFp(p) : null;
       const n = v => `<bdi dir="ltr">${v}</bdi>`;   // every number and Latin name isolated: no mixing with the Hebrew around it
       const pred = pm ? ` · צפי ${n(f(pm.pir,1))} · מקום חזוי ${n(pm.rank)}` : cf!=null ? ` · צפי ${n(f(cf,1))}` : '';
-      return {me, ad:Math.abs(x.d), h:`<div class="fl">${me?'⭐ ':''}<bdi class="${me?'me':''} ${p&&!x.c?'pl':''}" ${p&&!x.c?`data-id="${p.id}"`:''}>${nm}</bdi> ${sg(x.d)} · עכשיו ${n((x.c&&x.v>0?'+':'')+f(x.v,0))}<small><bdi>${tName(team)}</bdi>${own!=null?` · אחזקה ${n((own<1?f(own,1):f(own,0))+'%')}`:''}${pred}</small></div>`};
+      return {me, ad:Math.abs(x.d), h:`<div class="fl">${me?'⭐ ':''}<bdi class="${me?'me':''} ${p&&!x.c?'pl':''}" ${p&&!x.c?`data-id="${p.id}"`:''}>${nm}</bdi> ${sg(x.d)}${x.w?`<span class="fw">: ${x.w}</span>`:''} · עכשיו ${n((x.c&&x.v>0?'+':'')+f(x.v,0))}<small><bdi>${tName(team)}</bdi>${own!=null?` · אחזקה ${n((own<1?f(own,1):f(own,0))+'%')}`:''}${pred}</small></div>`};
     }).filter(Boolean).sort((a,b)=>(b.me-a.me) || (b.ad-a.ad));
     const ev = it.ev.map(e=>`<div class="fe">🏁 הסתיים: <bdi>${tName(e.h)}</bdi> <b><bdi dir="ltr">${e.hs}</bdi></b> · <bdi>${tName(e.a)}</bdi> <b><bdi dir="ltr">${e.as}</bdi></b></div>`);
     if(!lines.length && !ev.length) return '';
