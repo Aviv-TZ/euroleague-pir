@@ -1023,8 +1023,8 @@ function feedHtml(){
       const cf = x.c && p ? coachFp(p) : null;
       const n = v => `<bdi dir="ltr">${v}</bdi>`;   // every number and Latin name isolated: no mixing with the Hebrew around it
       const pred = pm ? ` · צפי ${n(f(pm.pir,1))} · מקום חזוי ${n(pm.rank)}` : cf!=null ? ` · צפי ${n(f(cf,1))}` : '';
-      return {me, ad:Math.abs(x.d), h:`<div class="fl">${me?'⭐ ':''}<bdi class="${me?'me':''} ${p&&!x.c?'pl':''}" ${p&&!x.c?`data-id="${p.id}"`:''}>${nm}</bdi> ${sg(x.d)}${x.w?`<span class="fw">: ${x.w}</span>`:''} · עכשיו ${n((x.c&&x.v>0?'+':'')+f(x.v,0))}<small><bdi>${tName(team)}</bdi>${own!=null?` · אחזקה ${n((own<1?f(own,1):f(own,0))+'%')}`:''}${pred}</small></div>`};
-    }).filter(Boolean).sort((a,b)=>(b.me-a.me) || (b.ad-a.ad));
+      return {me, c:x.c?1:0, ad:Math.abs(x.d), h:`<div class="fl">${me?'⭐ ':''}<bdi class="${me?'me':''} ${p&&!x.c?'pl':''}" ${p&&!x.c?`data-id="${p.id}"`:''}>${nm}</bdi> ${sg(x.d)}${x.w?`<span class="fw">: ${x.w}</span>`:''} · עכשיו ${n((x.c&&x.v>0?'+':'')+f(x.v,0))}<small><bdi>${tName(team)}</bdi>${own!=null?` · אחזקה ${n((own<1?f(own,1):f(own,0))+'%')}`:''}${pred}</small></div>`};
+    }).filter(Boolean).sort((a,b)=>(b.c-a.c) || (b.me-a.me) || (b.ad-a.ad));   // coaches first, then your players, then the biggest changes
     const ev = it.ev.map(e=>`<div class="fe">🏁 הסתיים: <bdi>${tName(e.h)}</bdi> <b><bdi dir="ltr">${e.hs}</bdi></b> · <bdi>${tName(e.a)}</bdi> <b><bdi dir="ltr">${e.as}</bdi></b></div>`);
     if(!lines.length && !ev.length) return '';
     const N = 6, head = lines.slice(0,N).map(x=>x.h).join(''), rest = lines.slice(N);
