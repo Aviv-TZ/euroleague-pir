@@ -937,7 +937,7 @@ function renderFixtures(){
         ${team(g,g.away)}</div>`).join('')}</div></div>`).join('') : '<div class="empty">אין משחקים בלוח למחזור זה</div>') + (isPred ? feedHtml() : '');
   $('#fxPrev').onclick = ()=>{ fxRound = rounds[i-1]; renderFixtures(); };
   $('#fxNext').onclick = ()=>{ fxRound = rounds[i+1]; renderFixtures(); };
-  const ft = $('#feedThr'); if(ft) ft.onchange = ()=>{ try{ localStorage.setItem(LSK('feed_thr'), ft.value); }catch(e){} renderFixtures(); };
+  const ft = $('#feedThr'); if(ft) ft.onchange = ()=>{ try{ localStorage.setItem(LSK('feed_thr2'), ft.value); }catch(e){} renderFixtures(); };
   $('#fixtures').querySelectorAll('.pl').forEach(el=>{el.style.cursor='pointer'; el.onclick=()=>openPlayer(+el.dataset.id);});
 }
 
@@ -945,11 +945,13 @@ function renderFixtures(){
 // kept on this device for the round; each update is diffed against the previous one
 const FEED = {round:null, at:0, snap:null, items:[]};
 const feedKey = r => LSK('feed2_'+r);
-function feedThr(){ try{ const v = localStorage.getItem(LSK('feed_thr')); return v==null ? 5 : +v; }catch(e){ return 5; } }
+// default: everyone in the Israeli league (ownership is spread thin there), 5% and up in the EuroLeague
+const FEED_THR0 = SITE.league==='winner' ? 0 : 5;
+function feedThr(){ try{ const v = localStorage.getItem(LSK('feed_thr2')); return v==null ? FEED_THR0 : +v; }catch(e){ return FEED_THR0; } }
 function feedSave(){
   try{ localStorage.setItem(feedKey(FEED.round), JSON.stringify(FEED));
     for(let i=localStorage.length-1;i>=0;i--){ const k = localStorage.key(i);   // older rounds' feeds
-      if(k && (k.startsWith(LSK('feed_')) || k.startsWith(LSK('feed2_'))) && k!==feedKey(FEED.round) && k!==LSK('feed_thr')) localStorage.removeItem(k); } }catch(e){}
+      if(k && (k.startsWith(LSK('feed_')) || k.startsWith(LSK('feed2_'))) && k!==feedKey(FEED.round) && k!==LSK('feed_thr2')) localStorage.removeItem(k); } }catch(e){}
 }
 // the site has moved on to a later round: the finished round's feed is deleted from this device
 try{ for(let i=localStorage.length-1;i>=0;i--){ const k = localStorage.key(i), m = k && k.match(new RegExp('^'+LSK('feed2?_')+'(\\d+)$'));
