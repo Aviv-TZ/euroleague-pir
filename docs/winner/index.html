@@ -1826,8 +1826,16 @@ function recommend(sq, coach, bank, H, mode='auto', ctx={}){
       const cand = [];
       if(mustIn.length > nPl) continue;
       // 4 players out (the 9-transfer bonus, the game's first window): fewer candidates per position, or the search freezes a phone
-      for(const q of POS3) cand.push(...pool.filter(x=>!must.has(x.s5id) && x.pos===q && x.price<=money && (club[x.team]||0)<2).sort((a,b)=>b.tot-a.tot).slice(0, nPl>=4 ? 5 : 8));
-      const coachCand = coachOut ? coachPool.filter(c=>c.price<=money && (club[c.team]||0)<2).sort((a,b)=>b.tot-a.tot).slice(0,6) : [null];
+      // per position: the top projections, plus every player no cheaper player out-projects (a cheap one frees money for a
+      // star - without these, forcing a cheap player in could beat the free search)
+      const front = (L, n) => { const top = [...L].sort((a,b)=>b.tot-a.tot).slice(0, n), seen = new Set(top);
+        // up to 2 incoming players: the next best at each price too (the 2-per-club limit can rule out the first)
+        let b1 = -Infinity, b2 = -Infinity;
+        for(const x of [...L].sort((a,b)=>a.price-b.price || b.tot-a.tot)){
+          if(x.tot > b1){ b2 = b1; b1 = x.tot; seen.add(x); } else if(x.tot > b2){ b2 = x.tot; if(nPl<=2) seen.add(x); } }
+        return [...seen]; };
+      for(const q of POS3) cand.push(...front(pool.filter(x=>!must.has(x.s5id) && x.pos===q && x.price<=money && (club[x.team]||0)<2), nPl>=4 ? 5 : 8));
+      const coachCand = coachOut ? front(coachPool.filter(c=>c.price<=money && (club[c.team]||0)<2), 6) : [null];
       const keepTot = keep.reduce((s,x)=>s+x.tot,0);
       for(const nc of coachCand){
         const cc0 = {...club}; if(nc) cc0[nc.team]=(cc0[nc.team]||0)+1;
