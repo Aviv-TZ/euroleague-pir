@@ -1,44 +1,45 @@
 Downloading games from official EuroLeague API, season E2026
 Games returned: 380 / API total: 380
 First game fields: id, identifier, gameCode, season, group, phaseType, round, roundAlias, roundName, played, date, confirmedDate, confirmedHour, localTimeZone, localDate, utcDate, local, road, audience, audienceConfirmed, socialFeed, operationsCode, referee1, referee2, referee3, referee4, venue, isNeutralVenue, gameStatus, winner
-Candidate games: 150
+Candidate games: 160
 Roster records available: 993
 First valid box score fields: local, road
-Game 150 local: 12 players; opponent=LDLC ASVEL Villeurbanne; section fields=coach,players,team,total
-Game 150 road: 12 players; opponent=Olympiacos Piraeus; section fields=coach,players,team,total
-Checked 10/150 games; valid player rows: 226
-Checked 20/150 games; valid player rows: 445
-Checked 30/150 games; valid player rows: 668
-Checked 40/150 games; valid player rows: 892
-Checked 50/150 games; valid player rows: 1111
-Checked 60/150 games; valid player rows: 1335
-Checked 70/150 games; valid player rows: 1554
-Checked 80/150 games; valid player rows: 1783
-Checked 90/150 games; valid player rows: 2003
-Checked 100/150 games; valid player rows: 2231
-Checked 110/150 games; valid player rows: 2463
-Checked 120/150 games; valid player rows: 2693
-Checked 130/150 games; valid player rows: 2921
-Checked 140/150 games; valid player rows: 3148
-Checked 150/150 games; valid player rows: 3374
-Successful box scores: 150; failed game requests: 0; valid rows: 3374; skipped records sampled: 100
+Game 159 local: 12 players; opponent=FC Barcelona; section fields=coach,players,team,total
+Game 159 road: 12 players; opponent=Partizan Mozzart Bet Belgrade; section fields=coach,players,team,total
+Checked 10/160 games; valid player rows: 225
+Checked 20/160 games; valid player rows: 451
+Checked 30/160 games; valid player rows: 670
+Checked 40/160 games; valid player rows: 893
+Checked 50/160 games; valid player rows: 1117
+Checked 60/160 games; valid player rows: 1336
+Checked 70/160 games; valid player rows: 1560
+Checked 80/160 games; valid player rows: 1779
+Checked 90/160 games; valid player rows: 2008
+Checked 100/160 games; valid player rows: 2228
+Checked 110/160 games; valid player rows: 2456
+Checked 120/160 games; valid player rows: 2688
+Checked 130/160 games; valid player rows: 2918
+Checked 140/160 games; valid player rows: 3146
+Checked 150/160 games; valid player rows: 3373
+Checked 160/160 games; valid player rows: 3599
+Successful box scores: 160; failed game requests: 0; valid rows: 3599; skipped records sampled: 100
 First skipped lines: 
-game 150 player PLOTAS, NIKOLAOS position 1 seconds 0 PIR 0 opponent LDLC ASVEL Villeurbanne
-game 146 player KORKMAZ, FURKAN position 2 seconds 0 PIR 0 opponent Panathinaikos AKTOR Athens
-game 149 player REEVES, ANTONIO position 1 seconds 0 PIR 0 opponent Virtus Bologna
-game 148 player BAUGH, DAMION position 1 seconds 0 PIR 0 opponent Maccabi Rapyd Tel Aviv
-game 148 player FRISCH, CLEMENT position 2 seconds 0 PIR 0 opponent Maccabi Rapyd Tel Aviv
-game 148 player DIBARTOLOMEO, JOHN position 1 seconds 0 PIR 0 opponent Kosner Baskonia Vitoria-Gasteiz
-game 145 player SARR, OLIVIER position 3 seconds 0 PIR 0 opponent FC Barcelona
-game 145 player KONE, ABDU position 3 seconds 0 PIR 0 opponent Real Madrid
-game 143 player GIFFEY, NIELS position 2 seconds 0 PIR 0 opponent Paris Basketball
-game 143 player VOIGTMANN, JOHANNES position 3 seconds 0 PIR 0 opponent Paris Basketball
-game 141 player GINAT, TOMER position 2 seconds 0 PIR 0 opponent Armani Olimpia Milan
-game 141 player ONYEMA, ZE'RIK position 3 seconds 0 PIR 0 opponent Hapoel IBI Tel Aviv
-Player rows by position: Guard=1388; Forward=1298; Center=688
+game 159 player REEVES, ANTONIO position 1 seconds 0 PIR 0 opponent FC Barcelona
+game 159 player NUNEZ, JUAN position 1 seconds 0 PIR 0 opponent Partizan Mozzart Bet Belgrade
+game 159 player UBAL, AGUSTIN position 1 seconds 0 PIR 0 opponent Partizan Mozzart Bet Belgrade
+game 158 player DIBARTOLOMEO, JOHN position 1 seconds 0 PIR 0 opponent Virtus Bologna
+game 160 player PLOTAS, NIKOLAOS position 1 seconds 0 PIR 0 opponent Panathinaikos AKTOR Athens
+game 154 player NDIAYE, ELI position 2 seconds 0 PIR 0 opponent Paris Basketball
+game 157 player CORBALAN, GONZALO position 2 seconds 0 PIR 0 opponent Crvena Zvezda Meridianbet Belgrade
+game 157 player BALDWIN, PATRICK position 2 seconds 0 PIR 0 opponent Valencia Basket
+game 153 player ONYEMA, ZE'RIK position 3 seconds 0 PIR 0 opponent FC Bayern Munich
+game 153 player NORRIS, MILES position 2 seconds 0 PIR 0 opponent Armani Olimpia Milan
+game 152 player FRISCH, CLEMENT position 2 seconds 0 PIR 0 opponent Zalgiris Kaunas
+game 155 player BITIM, ONURALP position 2 seconds 0 PIR 0 opponent Anadolu Efes Istanbul
+Player rows by position: Guard=1480; Forward=1377; Center=742
 Recent-game window: 50 unique games across 20 opponents
-Fully completed rounds with parsed box scores: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15
-Frozen out-of-sample evaluation on E2026 rounds: 6, 7, 8, 9, 10, 11, 12, 13, 14, 15
+Fully completed rounds with parsed box scores: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16
+Frozen out-of-sample evaluation on E2026 rounds: 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16
 Distinct teams in player data: 20; in next fixtures: 20
-Upcoming games: 10; next team fixtures: 20; eligible recommendations: 250; top picks: 10
-Created /home/runner/work/euroleague-pir/euroleague-pir/output/EuroLeague_2026-27_FP_real_data.xlsx with 3374 rows and 2 Top 8 rankings; position counts: Guard 1388, Forward 1298, Center 688
+Upcoming games: 10; next team fixtures: 20; eligible recommendations: 255; top picks: 10
+Created /home/runner/work/euroleague-pir/euroleague-pir/output/EuroLeague_2026-27_FP_real_data.xlsx with 3599 rows and 2 Top 8 rankings; position counts: Guard 1480, Forward 1377, Center 742

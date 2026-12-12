@@ -1,4 +1,229 @@
 "Game","Team","Player","Position","Opponent","Minutes","PIR","PIR_x_Minutes","EL_PIR"
+"159","Partizan Mozzart Bet Belgrade","ALLMAN, KYLE","Guard","FC Barcelona",18.8166666666667,9,169.35,8
+"159","Partizan Mozzart Bet Belgrade","FRANKS, ROBERT","Forward","FC Barcelona",26.5333333333333,12,318.4,8
+"159","Partizan Mozzart Bet Belgrade","HAYES, KEVARRIUS","Center","FC Barcelona",19.1,27,515.7,16
+"159","Partizan Mozzart Bet Belgrade","JEKIRI, TONYE","Center","FC Barcelona",16.3833333333333,3,49.15,2
+"159","Partizan Mozzart Bet Belgrade","JONES, CARLIK","Guard","FC Barcelona",29.4833333333333,46,1356.23333333333,30
+"159","Partizan Mozzart Bet Belgrade","LAKIC, ARIJAN","Forward","FC Barcelona",6.65,0,0,0
+"159","Partizan Mozzart Bet Belgrade","MARINKOVIC, VANJA","Forward","FC Barcelona",21.8666666666667,7,153.066666666667,4
+"159","Partizan Mozzart Bet Belgrade","PAJOLA, ALESSANDRO","Guard","FC Barcelona",18.6333333333333,17,316.766666666667,11
+"159","Partizan Mozzart Bet Belgrade","SILVA, CHRIS","Center","FC Barcelona",4.51666666666667,0,0,-1
+"159","Partizan Mozzart Bet Belgrade","TANASKOVIC, NIKOLA","Center","FC Barcelona",13.3333333333333,-1,-13.3333333333333,-2
+"159","Partizan Mozzart Bet Belgrade","THOMPSON, ETHAN","Forward","FC Barcelona",24.6833333333333,26,641.766666666667,15
+"159","FC Barcelona","BALCEROWSKI, OLEK","Center","Partizan Mozzart Bet Belgrade",24.6666666666667,10,246.666666666667,7
+"159","FC Barcelona","EVBUOMWAN, TOSAN","Forward","Partizan Mozzart Bet Belgrade",17.2,22,378.4,13
+"159","FC Barcelona","GIBSON, UMOJA","Guard","Partizan Mozzart Bet Belgrade",18.4,3,55.2,0
+"159","FC Barcelona","HAYES, KILLIAN","Guard","Partizan Mozzart Bet Belgrade",23.1666666666667,14,324.333333333333,9
+"159","FC Barcelona","MARTIN, TYRESE","Forward","Partizan Mozzart Bet Belgrade",21.5666666666667,9,194.1,3
+"159","FC Barcelona","MINAYA, JUSTIN","Guard","Partizan Mozzart Bet Belgrade",22.6833333333333,23,521.716666666667,13
+"159","FC Barcelona","NKAMHOUA, OLIVIER","Forward","Partizan Mozzart Bet Belgrade",15.3333333333333,17,260.666666666667,13
+"159","FC Barcelona","PARRA, JOEL","Forward","Partizan Mozzart Bet Belgrade",22.8,12,273.6,6
+"159","FC Barcelona","ROBINSON, JUSTIN","Guard","Partizan Mozzart Bet Belgrade",22.95,17,390.15,17
+"159","FC Barcelona","UMUDE, STANLEY","Forward","Partizan Mozzart Bet Belgrade",11.2333333333333,-3,-33.7,-3
+"158","Virtus Bologna","ABASS, AWUDU","Forward","Maccabi Rapyd Tel Aviv",19.1333333333333,9,172.2,6
+"158","Virtus Bologna","ALSTON JR. , DERRICK","Forward","Maccabi Rapyd Tel Aviv",14.55,19,276.45,15
+"158","Virtus Bologna","BALDASSO, TOMMASO","Guard","Maccabi Rapyd Tel Aviv",5.15,5,25.75,2
+"158","Virtus Bologna","BELLO, RASHEED","Guard","Maccabi Rapyd Tel Aviv",19.9666666666667,5,99.8333333333333,1
+"158","Virtus Bologna","DIARRA, ALIOU","Center","Maccabi Rapyd Tel Aviv",20.7666666666667,29,602.233333333333,19
+"158","Virtus Bologna","DIOUF, MOUHAMET","Center","Maccabi Rapyd Tel Aviv",19.2333333333333,24,461.6,15
+"158","Virtus Bologna","EDWARDS, KESSLER","Forward","Maccabi Rapyd Tel Aviv",18.7333333333333,10,187.333333333333,5
+"158","Virtus Bologna","FRAZIER, TRENT","Guard","Maccabi Rapyd Tel Aviv",21.4,25,535,21
+"158","Virtus Bologna","HACKETT, DANIEL","Guard","Maccabi Rapyd Tel Aviv",18.25,9,164.25,6
+"158","Virtus Bologna","KLINTMAN, BO","Forward","Maccabi Rapyd Tel Aviv",11.6,11,127.6,6
+"158","Virtus Bologna","KOKILA, KEVIN","Center","Maccabi Rapyd Tel Aviv",10,2,20,0
+"158","Virtus Bologna","MOORE, WENDELL","Guard","Maccabi Rapyd Tel Aviv",21.2166666666667,27,572.85,18
+"158","Maccabi Rapyd Tel Aviv","BACOT JR., ARMANDO","Center","Virtus Bologna",7.45,2,14.9,2
+"158","Maccabi Rapyd Tel Aviv","BALDWIN, KAMAR","Guard","Virtus Bologna",20.0166666666667,15,300.25,8
+"158","Maccabi Rapyd Tel Aviv","BRISSETT, O'SHAE J","Forward","Virtus Bologna",25.0333333333333,7,175.233333333333,2
+"158","Maccabi Rapyd Tel Aviv","CLARK III, JIMMY","Guard","Virtus Bologna",19.15,10,191.5,1
+"158","Maccabi Rapyd Tel Aviv","COLSON, BONZIE","Forward","Virtus Bologna",19.9333333333333,26,518.266666666667,20
+"158","Maccabi Rapyd Tel Aviv","HOARD, JAYLEN","Forward","Virtus Bologna",27.9833333333333,20,559.666666666667,14
+"158","Maccabi Rapyd Tel Aviv","LEAF, TJ","Forward","Virtus Bologna",9.15,2,18.3,3
+"158","Maccabi Rapyd Tel Aviv","MADAR, YAM","Guard","Virtus Bologna",30.5,38,1159,28
+"158","Maccabi Rapyd Tel Aviv","SORKIN, ROMAN","Forward","Virtus Bologna",20.55,9,184.95,5
+"158","Maccabi Rapyd Tel Aviv","THEIS, DANIEL","Center","Virtus Bologna",9.91666666666667,12,119,5
+"158","Maccabi Rapyd Tel Aviv","WALLACE, KEATON","Guard","Virtus Bologna",10.3166666666667,4,41.2666666666667,1
+"160","Panathinaikos AKTOR Athens","BADIO, BRANCOU","Guard","Olympiacos Piraeus",11.65,10,116.5,5
+"160","Panathinaikos AKTOR Athens","BONGA, ISAAC","Forward","Olympiacos Piraeus",24.0333333333333,38,913.266666666667,23
+"160","Panathinaikos AKTOR Athens","FALL, MOUSTAPHA","Center","Olympiacos Piraeus",5.78333333333333,3,17.35,2
+"160","Panathinaikos AKTOR Athens","FRANCISCO, SYLVAIN","Guard","Olympiacos Piraeus",26.75,30,802.5,19
+"160","Panathinaikos AKTOR Athens","GRANT, JERIAN","Guard","Olympiacos Piraeus",5.86666666666667,0,0,-1
+"160","Panathinaikos AKTOR Athens","HAYES-DAVIS, NIGEL","Forward","Olympiacos Piraeus",30.25,6,181.5,0
+"160","Panathinaikos AKTOR Athens","HERNANGOMEZ, JUANCHO","Forward","Olympiacos Piraeus",14.0833333333333,3,42.25,1
+"160","Panathinaikos AKTOR Athens","LESSORT, MATHIAS","Center","Olympiacos Piraeus",22.1666666666667,27,598.5,17
+"160","Panathinaikos AKTOR Athens","NUNN, KENDRICK","Guard","Olympiacos Piraeus",24.15,8,193.2,5
+"160","Panathinaikos AKTOR Athens","ROGKAVOPOULOS, NIKOLAOS","Forward","Olympiacos Piraeus",6.81666666666667,2,13.6333333333333,2
+"160","Panathinaikos AKTOR Athens","SLOUKAS, KOSTAS","Guard","Olympiacos Piraeus",12.55,5,62.75,4
+"160","Panathinaikos AKTOR Athens","YABUSELE, GUERSCHON","Forward","Olympiacos Piraeus",15.9,18,286.2,11
+"160","Olympiacos Piraeus","DUNSTON, BRYANT","Center","Panathinaikos AKTOR Athens",10.3666666666667,8,82.9333333333333,6
+"160","Olympiacos Piraeus","FOURNIER, EVAN","Forward","Panathinaikos AKTOR Athens",32.1833333333333,19,611.483333333333,16
+"160","Olympiacos Piraeus","HALL, DONTA","Center","Panathinaikos AKTOR Athens",16.15,19,306.85,13
+"160","Olympiacos Piraeus","JONES, TYRIQUE","Center","Panathinaikos AKTOR Athens",17.2833333333333,23,397.516666666667,14
+"160","Olympiacos Piraeus","JOSEPH, CORY","Guard","Panathinaikos AKTOR Athens",25.65,4,102.6,0
+"160","Olympiacos Piraeus","MILLER-MCINTYRE, CODI","Guard","Panathinaikos AKTOR Athens",23.05,6,138.3,0
+"160","Olympiacos Piraeus","MILUTINOV, NIKOLA","Center","Panathinaikos AKTOR Athens",6.56666666666667,5,32.8333333333333,3
+"160","Olympiacos Piraeus","NDIAYE, MBAYE","Forward","Panathinaikos AKTOR Athens",28.5833333333333,31,886.083333333333,18
+"160","Olympiacos Piraeus","NETZIPOGLOU, OMIROS","Guard","Panathinaikos AKTOR Athens",4.9,4,19.6,1
+"160","Olympiacos Piraeus","PAPANIKOLAOU, KOSTAS","Forward","Panathinaikos AKTOR Athens",3.56666666666667,0,0,0
+"160","Olympiacos Piraeus","WARD, TYSON","Forward","Panathinaikos AKTOR Athens",31.7,16,507.2,14
+"156","Dubai Basketball","BACON, DWAYNE","Forward","Besiktas Fuzul Istanbul",28.2333333333333,29,818.766666666667,21
+"156","Dubai Basketball","BLOSSOMGAME, JARON","Forward","Besiktas Fuzul Istanbul",23.1833333333333,21,486.85,15
+"156","Dubai Basketball","DIAKITE, MAMADI","Center","Besiktas Fuzul Istanbul",11.4333333333333,10,114.333333333333,6
+"156","Dubai Basketball","HUERTAS, MARCELINHO","Guard","Besiktas Fuzul Istanbul",4.71666666666667,-2,-9.43333333333333,-1
+"156","Dubai Basketball","KABENGELE, MFIONDU","Center","Besiktas Fuzul Istanbul",15.5833333333333,30,467.5,20
+"156","Dubai Basketball","KONDIC, KOSTA","Guard","Besiktas Fuzul Istanbul",9.86666666666667,3,29.6,1
+"156","Dubai Basketball","MUSA, DZANAN","Guard","Besiktas Fuzul Istanbul",17.3333333333333,13,225.333333333333,12
+"156","Dubai Basketball","OKOBO, ELIE","Guard","Besiktas Fuzul Istanbul",25.1166666666667,23,577.683333333333,16
+"156","Dubai Basketball","PETRUSEV, FILIP","Center","Besiktas Fuzul Istanbul",12.9833333333333,14,181.766666666667,11
+"156","Dubai Basketball","SHENGELIA, TORNIKE","Forward","Besiktas Fuzul Istanbul",16.55,27,446.85,16
+"156","Dubai Basketball","WALKUP, THOMAS","Guard","Besiktas Fuzul Istanbul",10.1666666666667,-3,-30.5,-2
+"156","Dubai Basketball","WRIGHT IV, MCKINLEY","Guard","Besiktas Fuzul Istanbul",24.8333333333333,24,596,14
+"156","Besiktas Fuzul Istanbul","BROWN, ANTHONY","Forward","Dubai Basketball",22.1166666666667,10,221.166666666667,6
+"156","Besiktas Fuzul Istanbul","DEJULIUS, DAVID","Guard","Dubai Basketball",20.2833333333333,22,446.233333333333,15
+"156","Besiktas Fuzul Istanbul","DOTSON, DEVON","Guard","Dubai Basketball",21.6166666666667,8,172.933333333333,2
+"156","Besiktas Fuzul Istanbul","JEFFRIES, DAQUAN","Forward","Dubai Basketball",21.6833333333333,15,325.25,12
+"156","Besiktas Fuzul Istanbul","KORKMAZ, FURKAN","Forward","Dubai Basketball",1.4,1,1.4,0
+"156","Besiktas Fuzul Istanbul","MORGAN, CONOR","Center","Dubai Basketball",16.8333333333333,11,185.166666666667,7
+"156","Besiktas Fuzul Istanbul","NOWELL, JAYLEN","Guard","Dubai Basketball",17.2666666666667,7,120.866666666667,4
+"156","Besiktas Fuzul Istanbul","OMORUYI, EUGENE","Center","Dubai Basketball",15.9833333333333,4,63.9333333333333,0
+"156","Besiktas Fuzul Istanbul","SISSOKO, MADY","Center","Dubai Basketball",20.7333333333333,20,414.666666666667,10
+"156","Besiktas Fuzul Istanbul","WALKER IV, LONNIE","Guard","Dubai Basketball",13.05,5,65.25,2
+"156","Besiktas Fuzul Istanbul","WILBEKIN, SCOTTIE","Guard","Dubai Basketball",24.7,23,568.1,15
+"156","Besiktas Fuzul Istanbul","ZIZIC, ANTE","Center","Dubai Basketball",4.33333333333333,10,43.3333333333333,6
+"154","Paris Basketball","AYAYI, JOEL","Guard","Real Madrid",15.9,7,111.3,4
+"154","Paris Basketball","CAVALIERE, LEOPOLD","Forward","Real Madrid",5.85,2,11.7,1
+"154","Paris Basketball","DOKOSSI, ALLAN","Center","Real Madrid",18.5333333333333,29,537.466666666667,13
+"154","Paris Basketball","FAYE, MOUHAMED","Center","Real Madrid",18.3166666666667,23,421.283333333333,10
+"154","Paris Basketball","HERRERA, SEBASTIAN","Guard","Real Madrid",15.7166666666667,1,15.7166666666667,0
+"154","Paris Basketball","HIFI, NADIR","Guard","Real Madrid",25.6333333333333,23,589.566666666667,19
+"154","Paris Basketball","JOHNSON, ALIZE","Forward","Real Madrid",18.9166666666667,7,132.416666666667,3
+"154","Paris Basketball","MORGAN, JEREMY","Forward","Real Madrid",10.5166666666667,2,21.0333333333333,0
+"154","Paris Basketball","NTILIKINA, FRANK","Guard","Real Madrid",24.5666666666667,17,417.633333333333,8
+"154","Paris Basketball","RHODEN, JARED","Guard","Real Madrid",14.65,6,87.9,1
+"154","Paris Basketball","TARPEY, TERRY","Guard","Real Madrid",13.5333333333333,19,257.133333333333,11
+"154","Paris Basketball","WARREN, TJ","Forward","Real Madrid",17.8666666666667,13,232.266666666667,8
+"154","Real Madrid","CAMPAZZO, FACUNDO","Guard","Paris Basketball",18.2833333333333,2,36.5666666666667,-1
+"154","Real Madrid","FELIZ, ANDRES","Guard","Paris Basketball",27.9,12,334.8,-3
+"154","Real Madrid","JONES, DAMIAN","Center","Paris Basketball",1.68333333333333,-2,-3.36666666666667,-2
+"154","Real Madrid","LLULL, SERGIO","Guard","Paris Basketball",14.6666666666667,1,14.6666666666667,0
+"154","Real Madrid","MALEDON, THEO","Guard","Paris Basketball",22.5,22,495,20
+"154","Real Madrid","OKEKE, CHUMA","Center","Paris Basketball",18.15,4,72.6,1
+"154","Real Madrid","PRADILLA, JAIME","Forward","Paris Basketball",21.85,15,327.75,10
+"154","Real Madrid","PROCIDA, GABRIELE","Forward","Paris Basketball",25.4166666666667,30,762.5,22
+"154","Real Madrid","SARR, OLIVIER","Center","Paris Basketball",12.6166666666667,14,176.633333333333,6
+"154","Real Madrid","SMITH JR, NICK","Forward","Paris Basketball",11.3333333333333,3,34,-3
+"154","Real Madrid","TAVARES, WALTER","Center","Paris Basketball",25.6,40,1024,21
+"157","Valencia Basket","BROOKS, ARMONI","Guard","Crvena Zvezda Meridianbet Belgrade",21.1833333333333,19,402.483333333333,14
+"157","Valencia Basket","CARDENAS, ALVARO","Guard","Crvena Zvezda Meridianbet Belgrade",16.1,14,225.4,7
+"157","Valencia Basket","MIROTIC, NIKOLA","Forward","Crvena Zvezda Meridianbet Belgrade",20.8166666666667,16,333.066666666667,11
+"157","Valencia Basket","MOORE, OMARI","Guard","Crvena Zvezda Meridianbet Belgrade",5.61666666666667,13,73.0166666666667,8
+"157","Valencia Basket","OSETKOWSKI, DYLAN","Forward","Crvena Zvezda Meridianbet Belgrade",17.2333333333333,-3,-51.7,-4
+"157","Valencia Basket","PUERTO, JOSEP","Guard","Crvena Zvezda Meridianbet Belgrade",10.25,4,41,1
+"157","Valencia Basket","RIVERO, JASIEL","Forward","Crvena Zvezda Meridianbet Belgrade",20.45,21,429.45,19
+"157","Valencia Basket","SAINT-SUPERY, MARIO","Guard","Crvena Zvezda Meridianbet Belgrade",14.4333333333333,14,202.066666666667,9
+"157","Valencia Basket","SAKO, NEAL","Center","Crvena Zvezda Meridianbet Belgrade",21.5,15,322.5,7
+"157","Valencia Basket","SHORTS, TJ","Guard","Crvena Zvezda Meridianbet Belgrade",23.9,27,645.3,15
+"157","Valencia Basket","TAYLOR, KAMERON","Forward","Crvena Zvezda Meridianbet Belgrade",28.5166666666667,27,769.95,17
+"157","Crvena Zvezda Meridianbet Belgrade","CARTER, TYSON","Guard","Valencia Basket",24.2333333333333,36,872.4,24
+"157","Crvena Zvezda Meridianbet Belgrade","DAVIDOVAC, DEJAN","Forward","Valencia Basket",7.05,8,56.4,5
+"157","Crvena Zvezda Meridianbet Belgrade","DOBRIC, OGNJEN","Forward","Valencia Basket",17,-1,-17,-2
+"157","Crvena Zvezda Meridianbet Belgrade","IZUNDU, EBUKA","Center","Valencia Basket",9.06666666666667,9,81.6,4
+"157","Crvena Zvezda Meridianbet Belgrade","JONES, CHRIS","Guard","Valencia Basket",24.9333333333333,31,772.933333333333,24
+"157","Crvena Zvezda Meridianbet Belgrade","KOLOKO, CHRISTIAN","Center","Valencia Basket",15.7,17,266.9,10
+"157","Crvena Zvezda Meridianbet Belgrade","MONEKE, CHIMA","Forward","Valencia Basket",24.4166666666667,36,879,23
+"157","Crvena Zvezda Meridianbet Belgrade","MOTLEY, JOHNATHAN","Center","Valencia Basket",9.45,11,103.95,8
+"157","Crvena Zvezda Meridianbet Belgrade","NWORA, JORDAN","Forward","Valencia Basket",28.25,24,678,16
+"157","Crvena Zvezda Meridianbet Belgrade","OJELEYE, SEMI","Forward","Valencia Basket",21.0333333333333,11,231.366666666667,8
+"157","Crvena Zvezda Meridianbet Belgrade","WEILER-BABB, NICK","Guard","Valencia Basket",18.8666666666667,13,245.266666666667,10
+"153","Armani Olimpia Milan","BOLMARO, LEANDRO","Guard","FC Bayern Munich",26.95,38,1024.1,19
+"153","Armani Olimpia Milan","BURNELL, JASON","Forward","FC Bayern Munich",20.1,10,201,5
+"153","Armani Olimpia Milan","COLE, RJ","Guard","FC Bayern Munich",17.9333333333333,8,143.466666666667,1
+"153","Armani Olimpia Milan","DIOP, OUSMANE","Center","FC Bayern Munich",14.8666666666667,34,505.466666666667,23
+"153","Armani Olimpia Milan","GUDURIC, MARKO","Guard","FC Bayern Munich",4.46666666666667,3,13.4,2
+"153","Armani Olimpia Milan","HALL, DEVON","Guard","FC Bayern Munich",30.8666666666667,34,1049.46666666667,19
+"153","Armani Olimpia Milan","MATHEWS, GARRISON","Guard","FC Bayern Munich",11.7,5,58.5,2
+"153","Armani Olimpia Milan","RICCI, GIAMPAOLO","Forward","FC Bayern Munich",24.2166666666667,4,96.8666666666667,4
+"153","Armani Olimpia Milan","THOMPSON, DARIUS","Guard","FC Bayern Munich",17.1666666666667,3,51.5,-1
+"153","Armani Olimpia Milan","TONUT, STEFANO","Guard","FC Bayern Munich",4.05,0,0,0
+"153","Armani Olimpia Milan","WRIGHT, MOSES","Center","FC Bayern Munich",27.6833333333333,54,1494.9,35
+"153","FC Bayern Munich","DA SILVA, OSCAR","Forward","Armani Olimpia Milan",19.2333333333333,5,96.1666666666667,1
+"153","FC Bayern Munich","GIFFEY, NIELS","Forward","Armani Olimpia Milan",21.8833333333333,16,350.133333333333,11
+"153","FC Bayern Munich","HOLLATZ, JUSTUS","Guard","Armani Olimpia Milan",11.35,1,11.35,-4
+"153","FC Bayern Munich","JESSUP, JUSTINIAN","Guard","Armani Olimpia Milan",15.5666666666667,-7,-108.966666666667,-9
+"153","FC Bayern Munich","JOKUBAITIS, ROKAS","Guard","Armani Olimpia Milan",21.7166666666667,10,217.166666666667,4
+"153","FC Bayern Munich","LUCIC, VLADIMIR","Forward","Armani Olimpia Milan",21.25,24,510,18
+"153","FC Bayern Munich","OBST, ANDREAS","Guard","Armani Olimpia Milan",26.1833333333333,13,340.383333333333,5
+"153","FC Bayern Munich","THIEMANN, JOHANNES","Center","Armani Olimpia Milan",19.1,12,229.2,5
+"153","FC Bayern Munich","VOIGTMANN, JOHANNES","Center","Armani Olimpia Milan",3.68333333333333,3,11.05,3
+"153","FC Bayern Munich","WASHINGTON, DUANE","Guard","Armani Olimpia Milan",22.95,11,252.45,10
+"153","FC Bayern Munich","WILEY, AUSTIN","Center","Armani Olimpia Milan",17.0833333333333,15,256.25,9
+"151","Hapoel IBI Tel Aviv","BLAKENEY, ANTONIO","Guard","LDLC ASVEL Villeurbanne",16.75,15,251.25,13
+"151","Hapoel IBI Tel Aviv","BRYANT, ELIJAH","Guard","LDLC ASVEL Villeurbanne",17.7833333333333,25,444.583333333333,14
+"151","Hapoel IBI Tel Aviv","CARRINGTON, KHADEEN","Guard","LDLC ASVEL Villeurbanne",7.3,1,7.3,0
+"151","Hapoel IBI Tel Aviv","COFFEY, AMIR","Guard","LDLC ASVEL Villeurbanne",19.2333333333333,19,365.433333333333,15
+"151","Hapoel IBI Tel Aviv","GERMAN, EUGENE","Guard","LDLC ASVEL Villeurbanne",20.6666666666667,4,82.6666666666667,-1
+"151","Hapoel IBI Tel Aviv","LEDAY, ZACH","Forward","LDLC ASVEL Villeurbanne",25.15,35,880.25,28
+"151","Hapoel IBI Tel Aviv","ODIASE, TAI","Center","LDLC ASVEL Villeurbanne",14.7166666666667,14,206.033333333333,10
+"151","Hapoel IBI Tel Aviv","OTURU, DAN","Center","LDLC ASVEL Villeurbanne",20.55,40,822,25
+"151","Hapoel IBI Tel Aviv","SATORANSKY, TOMAS","Guard","LDLC ASVEL Villeurbanne",28.9666666666667,38,1100.73333333333,19
+"151","Hapoel IBI Tel Aviv","TOPPIN, JACOB","Forward","LDLC ASVEL Villeurbanne",14.0333333333333,18,252.6,12
+"151","Hapoel IBI Tel Aviv","WAINRIGHT, ISH","Forward","LDLC ASVEL Villeurbanne",14.85,16,237.6,12
+"151","LDLC ASVEL Villeurbanne","BASSOUMBA, YOHAN","Forward","Hapoel IBI Tel Aviv",6.55,5,32.75,3
+"151","LDLC ASVEL Villeurbanne","BESSON, HUGO","Guard","Hapoel IBI Tel Aviv",20.25,10,202.5,6
+"151","LDLC ASVEL Villeurbanne","BOLOMBOY, JOEL","Center","Hapoel IBI Tel Aviv",20.4833333333333,6,122.9,4
+"151","LDLC ASVEL Villeurbanne","DOSSOU-YOVO, MATHIS","Center","Hapoel IBI Tel Aviv",14.4666666666667,12,173.6,7
+"151","LDLC ASVEL Villeurbanne","FODZO DADA, MARC-OWEN","Guard","Hapoel IBI Tel Aviv",22.0666666666667,12,264.8,9
+"151","LDLC ASVEL Villeurbanne","GACH, BOTH","Forward","Hapoel IBI Tel Aviv",20.3,8,162.4,6
+"151","LDLC ASVEL Villeurbanne","JACKSON, EDWIN","Forward","Hapoel IBI Tel Aviv",7.21666666666667,1,7.21666666666667,1
+"151","LDLC ASVEL Villeurbanne","LIGHTY, DAVID","Forward","Hapoel IBI Tel Aviv",9.9,4,39.6,1
+"151","LDLC ASVEL Villeurbanne","MASSA, BODIAN","Forward","Hapoel IBI Tel Aviv",27.8,21,583.8,11
+"151","LDLC ASVEL Villeurbanne","SESTINA, NATHAN","Forward","Hapoel IBI Tel Aviv",7.5,-3,-22.5,-2
+"151","LDLC ASVEL Villeurbanne","WASHINGTON JR, TYTY","Guard","Hapoel IBI Tel Aviv",20.9333333333333,9,188.4,7
+"151","LDLC ASVEL Villeurbanne","WATERS, TREMONT","Guard","Hapoel IBI Tel Aviv",22.5333333333333,14,315.466666666667,7
+"152","Zalgiris Kaunas","BLAZEVIC, MAREK","Center","Kosner Baskonia Vitoria-Gasteiz",6.73333333333333,11,74.0666666666667,7
+"152","Zalgiris Kaunas","BROWN, STERLING","Guard","Kosner Baskonia Vitoria-Gasteiz",16.7,15,250.5,12
+"152","Zalgiris Kaunas","BUTKEVICIUS, ARNAS","Forward","Kosner Baskonia Vitoria-Gasteiz",17.0833333333333,4,68.3333333333333,-1
+"152","Zalgiris Kaunas","EDWARDS, CARSEN","Guard","Kosner Baskonia Vitoria-Gasteiz",24.0666666666667,9,216.6,3
+"152","Zalgiris Kaunas","EVANS, KEENAN","Guard","Kosner Baskonia Vitoria-Gasteiz",10.8,20,216,12
+"152","Zalgiris Kaunas","GRIGONIS, MARIUS","Guard","Kosner Baskonia Vitoria-Gasteiz",13.9,6,83.4,5
+"152","Zalgiris Kaunas","LEE, SABEN","Guard","Kosner Baskonia Vitoria-Gasteiz",18.1333333333333,17,308.266666666667,13
+"152","Zalgiris Kaunas","SLEVA, DUSTIN","Forward","Kosner Baskonia Vitoria-Gasteiz",22.9166666666667,32,733.333333333333,16
+"152","Zalgiris Kaunas","TUBELIS, AZUOLAS","Forward","Kosner Baskonia Vitoria-Gasteiz",26.4333333333333,42,1110.2,19
+"152","Zalgiris Kaunas","ULANOVAS, EDGARAS","Forward","Kosner Baskonia Vitoria-Gasteiz",15.3,15,229.5,7
+"152","Zalgiris Kaunas","VALANCIUNAS, JONAS","Center","Kosner Baskonia Vitoria-Gasteiz",16.2166666666667,20,324.333333333333,14
+"152","Zalgiris Kaunas","WILLIAMS-GOSS, NIGEL","Guard","Kosner Baskonia Vitoria-Gasteiz",11.7166666666667,-4,-46.8666666666667,-6
+"152","Kosner Baskonia Vitoria-Gasteiz","DUARTE, CHRIS","Forward","Zalgiris Kaunas",23.3833333333333,11,257.216666666667,9
+"152","Kosner Baskonia Vitoria-Gasteiz","JOKSIMOVIC, STEFAN","Forward","Zalgiris Kaunas",17.4833333333333,10,174.833333333333,8
+"152","Kosner Baskonia Vitoria-Gasteiz","KAMENJAS, KENAN","Center","Zalgiris Kaunas",13,19,247,11
+"152","Kosner Baskonia Vitoria-Gasteiz","LAWSON, A.J.","Forward","Zalgiris Kaunas",21.1333333333333,13,274.733333333333,9
+"152","Kosner Baskonia Vitoria-Gasteiz","PERRIN, ZACHARIE","Center","Zalgiris Kaunas",24.7166666666667,43,1062.81666666667,32
+"152","Kosner Baskonia Vitoria-Gasteiz","SANTOS, MARCIO","Center","Zalgiris Kaunas",8.36666666666667,12,100.4,6
+"152","Kosner Baskonia Vitoria-Gasteiz","SEDEKERSKIS, TADAS","Forward","Zalgiris Kaunas",22.2833333333333,7,155.983333333333,3
+"152","Kosner Baskonia Vitoria-Gasteiz","SIMMONS, KOBI","Guard","Zalgiris Kaunas",26.1666666666667,33,863.5,21
+"152","Kosner Baskonia Vitoria-Gasteiz","SMITS, ROLANDS","Center","Zalgiris Kaunas",14.1166666666667,0,0,-2
+"152","Kosner Baskonia Vitoria-Gasteiz","SPAGNOLO, MATTEO","Guard","Zalgiris Kaunas",3.51666666666667,-1,-3.51666666666667,0
+"152","Kosner Baskonia Vitoria-Gasteiz","STEWART, DJ","Forward","Zalgiris Kaunas",25.8333333333333,34,878.333333333333,22
+"155","Fenerbahce Tarfin Istanbul","BALDWIN IV, WADE","Guard","Anadolu Efes Istanbul",27.7166666666667,22,609.766666666667,16
+"155","Fenerbahce Tarfin Istanbul","BINGHAM, MARCUS","Center","Anadolu Efes Istanbul",12.45,4,49.8,-2
+"155","Fenerbahce Tarfin Istanbul","CLYBURN, WILL","Forward","Anadolu Efes Istanbul",27.95,26,726.7,19
+"155","Fenerbahce Tarfin Istanbul","FORREST, TRENT","Guard","Anadolu Efes Istanbul",15.4833333333333,10,154.833333333333,5
+"155","Fenerbahce Tarfin Istanbul","HORTON TUCKER, TALEN","Guard","Anadolu Efes Istanbul",22.65,32,724.8,17
+"155","Fenerbahce Tarfin Istanbul","JUZANG, JOHNNY","Forward","Anadolu Efes Istanbul",18.3,13,237.9,7
+"155","Fenerbahce Tarfin Istanbul","LARKIN, SHANE","Guard","Anadolu Efes Istanbul",14.2,15,213,8
+"155","Fenerbahce Tarfin Istanbul","POWELL, DWIGHT","Center","Anadolu Efes Istanbul",13.3,6,79.8,-1
+"155","Fenerbahce Tarfin Istanbul","SANLI, SERTAC","Center","Anadolu Efes Istanbul",23.1333333333333,20,462.666666666667,10
+"155","Fenerbahce Tarfin Istanbul","SHIELDS, SHAVON","Forward","Anadolu Efes Istanbul",24.8166666666667,20,496.333333333333,16
+"155","Anadolu Efes Istanbul","DOZIER, PJ","Guard","Fenerbahce Tarfin Istanbul",7.85,-6,-47.1,-6
+"155","Anadolu Efes Istanbul","FERNANDO, BRUNO","Center","Fenerbahce Tarfin Istanbul",11.0333333333333,9,99.3,1
+"155","Anadolu Efes Istanbul","JONES, KAI","Center","Fenerbahce Tarfin Istanbul",15.5,24,372,13
+"155","Anadolu Efes Istanbul","LOYD, JORDAN","Guard","Fenerbahce Tarfin Istanbul",26.95,19,512.05,14
+"155","Anadolu Efes Istanbul","MALCOLM, COLLIN","Forward","Fenerbahce Tarfin Istanbul",19.7333333333333,15,296,14
+"155","Anadolu Efes Istanbul","PAPAGIANNIS, GEORGIOS","Center","Fenerbahce Tarfin Istanbul",8.31666666666667,5,41.5833333333333,2
+"155","Anadolu Efes Istanbul","PAYNE, CAMERON","Guard","Fenerbahce Tarfin Istanbul",25.7166666666667,20,514.333333333333,13
+"155","Anadolu Efes Istanbul","SARIC, DARIO","Forward","Fenerbahce Tarfin Istanbul",27.9166666666667,26,725.833333333333,17
+"155","Anadolu Efes Istanbul","STRAZEL, MATTHEW","Guard","Fenerbahce Tarfin Istanbul",26.2166666666667,18,471.9,8
+"155","Anadolu Efes Istanbul","YILMAZ, ERKAN","Forward","Fenerbahce Tarfin Istanbul",9.51666666666667,3,28.55,0
+"155","Anadolu Efes Istanbul","YUSTA, SANTI","Forward","Fenerbahce Tarfin Istanbul",21.25,7,148.75,5
 "150","Olympiacos Piraeus","FOURNIER, EVAN","Forward","LDLC ASVEL Villeurbanne",24,46,1104,28
 "150","Olympiacos Piraeus","HALL, DONTA","Center","LDLC ASVEL Villeurbanne",15.2166666666667,25,380.416666666667,21
 "150","Olympiacos Piraeus","JONES, TYRIQUE","Center","LDLC ASVEL Villeurbanne",11.2333333333333,14,157.266666666667,8
