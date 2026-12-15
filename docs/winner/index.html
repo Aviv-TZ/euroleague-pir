@@ -1018,10 +1018,18 @@ function feedHtml(){
     if(i < 0) i = GS.findIndex(g=>g.home===team||g.away===team);
     const g = GS[i]; return {go: i<0 ? 999 : i, side: g && g.away===team ? 1 : 0}; };
   const sg = d => `<b class="${d>0?'up':'down'}"><bdi dir="ltr">${d>0?'+':''}${f(d,0)}</bdi></b>`;
+  // with your team loaded: what each change does to you against the field = the change x (your share of it - the share of
+  // teams holding him). Your share: captain 2, starter 1, bench ½ (EuroLeague) / 0 (Winner League), the coach 1, not yours 0.
+  const myW = new Map((MT.sq||[]).map(x=>[x.s5id, x.s5id===MT.capId ? 2 : x.reserve ? BENCH_W : 1]));
+  if(MT.coach && MT.coach.s5id!=null) myW.set(MT.coach.s5id, 1);
+  const net = myW.size > 0;
+  const sgN = v => `<b class="${v>0.05?'up':v<-0.05?'down':''}"><bdi dir="ltr">${v>0.05?'+':''}${f(Math.abs(v)<0.05?0:v,1)}</bdi></b>`;
+  const who = x => { const [a, team] = x.k.split('|'), raw = x.c ? null : a; return {team, raw, p: x.c ? coachOf(team) : byRaw.get(akey(raw, team))}; };
+  const impOf = (x, p) => { const own = p ? ownPct(p) : null; return x.d * ((p && p.s5id!=null ? myW.get(p.s5id) || 0 : 0) - (own||0)/100); };
   const blocks = [...FEED.items].reverse().map(it=>{
+    const tot = net ? it.ch.reduce((s,x)=>s+impOf(x, who(x).p), 0) : 0;
     const lines = it.ch.map(x=>{
-      const [a, team] = x.k.split('|'), raw = x.c ? null : a;
-      const p = x.c ? coachOf(team) : byRaw.get(akey(raw, team));
+      const {team, raw, p} = who(x);
       const own = p ? ownPct(p) : null, me = !!(p && p.s5id!=null && mine.has(p.s5id));
       if(!(me || thr===0 || (own!=null && own>=thr))) return null;
       const nm = x.c ? `מאמן ${esc(p ? (p.he||p.raw||'') : team)}` : esc(p ? p.name : (x.n || fmtRaw(raw)));
@@ -1030,18 +1038,19 @@ function feedHtml(){
       const n = v => `<bdi dir="ltr">${v}</bdi>`;   // every number and Latin name isolated: no mixing with the Hebrew around it
       const pred = pm ? ` · צפי ${n(f(pm.pir,1))} · מקום חזוי ${n(pm.rank)}` : cf!=null ? ` · צפי ${n(f(cf,1))}` : '';
       const gi = gOrd(x, team);
-      return {me, c:x.c?1:0, ad:Math.abs(x.d), go:gi.go, side:gi.side, h:`<div class="fl">${me?'⭐ ':''}<bdi class="${me?'me':''} ${p&&!x.c?'pl':''}" ${p&&!x.c?`data-id="${p.id}"`:''}>${nm}</bdi> ${sg(x.d)}${x.w?`<span class="fw">: ${x.w}</span>`:''} · עכשיו ${n((x.c&&x.v>0?'+':'')+f(x.v,0))}<small><bdi>${tName(team)}</bdi>${own!=null?` · אחזקה ${n((own<1?f(own,1):f(own,0))+'%')}`:''}${pred}</small></div>`};
+      const chg = net ? `${sgN(impOf(x, p))}<span class="fw"> (<bdi dir="ltr">${x.d>0?'+':''}${f(x.d,0)}</bdi>${x.w?`: ${x.w}`:''})</span>` : `${sg(x.d)}${x.w?`<span class="fw">: ${x.w}</span>`:''}`;
+      return {me, c:x.c?1:0, ad:Math.abs(x.d), go:gi.go, side:gi.side, h:`<div class="fl">${me?'⭐ ':''}<bdi class="${me?'me':''} ${p&&!x.c?'pl':''}" ${p&&!x.c?`data-id="${p.id}"`:''}>${nm}</bdi> ${chg} · עכשיו ${n((x.c&&x.v>0?'+':'')+f(x.v,0))}<small><bdi>${tName(team)}</bdi>${own!=null?` · אחזקה ${n((own<1?f(own,1):f(own,0))+'%')}`:''}${pred}</small></div>`};
     }).filter(Boolean).sort((a,b)=>(a.go-b.go) || (a.side-b.side) || (b.c-a.c) || (b.ad-a.ad));   // by game (tip time), home team then away, the coach first, then the biggest changes
     const ev = it.ev.map(e=>`<div class="fe">🏁 הסתיים: <bdi>${tName(e.h)}</bdi> <b><bdi dir="ltr">${e.hs}</bdi></b> · <bdi>${tName(e.a)}</bdi> <b><bdi dir="ltr">${e.as}</bdi></b></div>`);
     if(!lines.length && !ev.length) return '';
     const N = 12, head = lines.slice(0,N).map(x=>x.h).join(''), rest = lines.slice(N);
-    return `<div class="fb"><div class="fh">${it.from?`${tm(it.from)}–${tm(it.t)} (מאז העדכון הקודם)`:tm(it.t)}</div>${ev.join('')}${head}${rest.length?`<details><summary>עוד ${rest.length} ▾</summary>${rest.map(x=>x.h).join('')}</details>`:''}</div>`;
+    return `<div class="fb"><div class="fh">${it.from?`${tm(it.from)}–${tm(it.t)} (מאז העדכון הקודם)`:tm(it.t)}${net && it.ch.length?` · בשבילך: ${sgN(tot)}`:''}</div>${ev.join('')}${head}${rest.length?`<details><summary>עוד ${rest.length} ▾</summary>${rest.map(x=>x.h).join('')}</details>`:''}</div>`;
   }).filter(Boolean);
   const opt = v => `<option value="${v}" ${thr===v?'selected':''}>${v?`${v}%+ אחזקה`:'כולם'}</option>`;
   return `<div class="card feed" style="margin-top:16px">
     <h2>פיד לייב · מחזור ${FEED.round}</h2>
     <div class="fctl">הצג: <select id="feedThr">${[5,10,20,0].map(opt).join('')}</select> ${mine.size?'· ⭐ = הקבוצה שלך (מוצגת תמיד)':''}</div>
-    <div class="hint">כל עדכון לייב (בערך כל דקה): מי השתנה, כמה יש לו עכשיו והצפי שלו. נשמר במכשיר הזה עד סוף המחזור; כשהאתר סגור, השינויים מצטברים לשורה אחת.</div>
+    <div class="hint">${net?`המספר הצבעוני = כמה השינוי עוזר לך (+) או פוגע בך (−) מול שאר הקבוצות: השינוי × (החלק שלך בו − אחוז האחזקה). בסוגריים: הנקודות של השחקן.`:`כל עדכון לייב (בערך כל דקה): מי השתנה וכמה יש לו עכשיו. חפש את הקבוצה שלך ב"הקבוצה שלי" כדי לראות כמה כל שינוי עוזר או פוגע לך.`} נשמר במכשיר עד סוף המחזור.</div>
     ${blocks.length ? blocks.slice(0,120).join('') : '<div class="note">עוד אין שינויים להציג – הפיד מתחיל מהעדכון הבא</div>'}</div>`;
 }
 
