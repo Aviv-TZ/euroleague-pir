@@ -1037,7 +1037,7 @@ function feedHtml(){
     const lines = it.ch.map(x=>{
       const {team, raw, p} = who(x);
       const own = p ? ownPct(p) : null, me = !!(p && p.s5id!=null && mine.has(p.s5id));
-      if(!(me || thr===0 || (own!=null && own>=thr))) return null;
+      if(!(me || x.c || thr===0 || (own!=null && own>=thr))) return null;   // coaches: always
       const nm = x.c ? `מאמן ${esc(p ? (p.he||p.raw||'') : team)}` : esc(p ? p.name : (x.n || fmtRaw(raw)));
       const pm = !x.c && p && p.ranked && p.m ? p.m[k] : null;
       const cf = x.c && p ? coachFp(p) : null;
@@ -1669,7 +1669,9 @@ const FUT = (M.fut_rounds||[]), FUT0 = FUT;
 const MT = {data:null, loading:false, err:null, rec:null, H:1, q:'', sel:0, thrSort:'risk', coachMode:'auto', must:new Set()};   // must: s5ids forced into the plans
 // ownership (own.json, refreshed every 6 hours)
 const OWN = {size:null, own:{}, updated:null, base:null};
-const ownPct = p => (p && p.s5id!=null && OWN.size && OWN.own[p.s5id]!=null) ? 100*OWN.own[p.s5id]/OWN.size : null;
+// a coach: his card plus the replaced coach's card of the same club (alt), which some teams still hold
+const ownPct = p => { if(!(p && p.s5id!=null && OWN.size && OWN.own[p.s5id]!=null)) return null;
+  return 100*[p.s5id, ...(p.alt||[])].reduce((s,id)=>s+(OWN.own[id]||0),0)/OWN.size; };
 const ownTxt = p => { const v = ownPct(p); return v==null ? '' : `${v<1?f(v,1):f(v,0)}%`; };
 // own.json: now; own_base.json: when the transfer window opened. Both also read from the repository directly
 // (the newest wins), so a refresh shows up before the page is redeployed.

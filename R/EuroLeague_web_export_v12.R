@@ -433,12 +433,14 @@ export_euroleague_web <- function(output_dir, site_dir, template_file,
     # replaced coach as missing (and moves teams holding him to the new card) - then the one who scored most recently.
     cp <- cp[order(cp$team, cp$injured, -ifelse(is.na(cp$lastRound), -1, cp$lastRound)),,drop=FALSE]
     dropped <- cp$he[duplicated(cp$team)]
+    # the replaced coach's card: teams still holding it count in the club's coach ownership
+    alt <- split(cp$s5id[duplicated(cp$team)], cp$team[duplicated(cp$team)])
     if (length(dropped)) message('Coaches: replaced coach(es) dropped: ', paste(dropped, collapse=', '))
     cp <- cp[!duplicated(cp$team),,drop=FALSE]
     lapply(seq_len(nrow(cp)), function(i) c(list(raw=cp$raw[i], team=cp$team[i], he=cp$he[i], price=cp$price[i], s5id=cp$s5id[i], logo=cp$logo[i],
-      injured=cp$injured[i], fut=coach_fut(cp$team[i])), coach_next(cp$team[i]))) } else if (!is.null(old_data))
+      injured=cp$injured[i], fut=coach_fut(cp$team[i])), if (length(alt[[cp$team[i]]])) list(alt=as.list(alt[[cp$team[i]]])), coach_next(cp$team[i]))) } else if (!is.null(old_data))
     lapply(old_data$coaches, function(c) c(list(raw=c$raw, team=c$team, he=c$he, price=c$price, s5id=c$s5id, logo=c$logo,
-      injured=c$injured, fut=coach_fut(c$team)), coach_next(c$team))) else list()
+      injured=c$injured, fut=coach_fut(c$team)), if (length(c$alt)) list(alt=c$alt), coach_next(c$team))) else list()
   s5teams <- if (!is.null(prices)) { u <- unique(prices[,c('s5team','team')]); setNames(as.list(u$team), u$s5team) } else if (!is.null(old_data)) old_data$s5teams else list()
   data <- list(meta=meta, fixtures=fixtures, players=players, round_hits=round_hits, coaches=coaches, s5teams=s5teams,
                opponents=opponents, league=league)
