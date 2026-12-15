@@ -615,7 +615,7 @@ async function pollDirect(){
   const games = (LIVE.data.games||[]).filter(g=>g.status!=='final' && g.utc &&
     now >= Date.parse(g.utc)-5*60e3 && now <= Date.parse(g.utc)+72*3600e3);
   if(!games.length) return;
-  let changed = false;
+  let changed = false, ok = false, bad = false;
   for(const g of games){
     try{
       // the live box score (live.euroleague.net, built for games in progress, cached 60 s); the v2 stats feed stays
@@ -639,7 +639,12 @@ async function pollDirect(){
         live = x.Live;
         (x.ByQuarter||[]).forEach(t=>{ [1,2,3,4].forEach(i=>{ if(t['Quarter'+i]) q = Math.max(q, i); }); });
       }
-      if(!rows.length){
+      if(!x){ bad = true; continue; }   // the live feed itself did not answer
+      ok = true;
+      // a game the live feed has nothing for yet (not started): no fallback - the v2 feed is blocked for browsers (CORS),
+      // and its failures used to stop the live updates for good
+      if(!rows.length && x.Live!==false) continue;
+      if(!rows.length) try{
         const r = await fetch(API+g.game+'/stats', {cache:'no-store'}); if(!r.ok) continue;
         let b = await r.json(); if(b.data && !b.local) b = b.data;
         for(const [side,team,opp] of [['local',g.home,g.away],['road',g.away,g.home]]){
@@ -654,8 +659,7 @@ async function pollDirect(){
         }
         const tl = (b.local||{}).total, tr = (b.road||{}).total;
         if(tl && tr && tl.points!=null) { tot = {hs:+tl.points, as:+tr.points, el:secs(tl.timePlayed)}; live = false; }
-      }
-      directFails = 0;
+      }catch(e){}
       if(!rows.length) continue;
       LIVE.direct.set(String(g.game), rows); changed = true;
       if(tot){   // the score (and so the coaches' live points) and where the game is
@@ -663,8 +667,10 @@ async function pollDirect(){
         g.clock = live===false ? 'הסתיים' : q ? `רבע ${q}` : isFinite(tot.el) && tot.el>0 ? `דקה ${Math.min(40, Math.ceil(tot.el/60))}` : '';
         WG.set(String(g.game), {hs:g.hs, as:g.as, status:g.status, clock:g.clock});
       }
-    }catch(e){ directFails++; }   // three failures in a row (e.g. the feed stops allowing browsers) - rely on live.json
+    }catch(e){ bad = true; }
   }
+  // three polls in a row where the live feed answered for no game (e.g. it stops allowing browsers): rely on live.json
+  directFails = ok ? 0 : bad ? directFails + 1 : directFails;
   if(changed){ LIVE.directAt = Date.now(); rebuildLive(); renderAll(); }
 }
 setInterval(pollDirect, 60e3);
