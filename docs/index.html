@@ -2212,7 +2212,8 @@ function simPlanEval(cur, plan, H){
   return plan.v;
 }
 // a player on the bench in a plan's row: what he actually counts for (EuroLeague half, Winner League substitutes only)
-const benchTag = (x, set) => !x || x.isCoach || !set || !set.has(x.s5id) ? '' : BENCH_W ? ` · ספסל, נספר ½ = ${f(x.tot*BENCH_W,1)}` : ' · ספסל, מחליף בלבד';
+// the projection a plan row shows: what the player counts for (a bench player: half in the EuroLeague, a substitute only in the Winner League)
+const planPts = (x, set) => !x || x.isCoach || !set || !set.has(x.s5id) ? f(x.tot,1) : BENCH_W ? `ספסל ${f(x.tot*BENCH_W,1)}` : 'ספסל';
 // a transfer in round r: replacing someone brought in this same round edits that move (and bringing the original back cancels it)
 function simMove(r, out, inn){
   const st = simLoad(); st.moves = (st.moves||[]).filter(m=>simRounds().includes(m.r));
@@ -2291,7 +2292,7 @@ function simRender(){
       const key = new Set(p.outs.map((o,j)=>o.s5id+'>'+ins[j].s5id)), now = cur.done.map(m=>m.out+'>'+m.in);
       const on = key.size===now.length && now.every(k=>key.has(k)) && (!p.lu || (cur.edited && JSON.stringify([...p.lu.bench].sort())===JSON.stringify(cur.lu.bench.map(x=>x.s5id).sort()))) && (!!p.lu || !cur.edited);
       return `<div class="trow pick" ${on?'style="border:1px solid var(--good);border-radius:10px"':''} data-apply="${i}" title="לחץ כדי להחיל את התוכנית במחזור ${cur.r}"><div class="tk"><span class="rank">${i+1}</span> ${p.base||!p.outs.length?'בלי חילופים':`${p.outs.length} ${p.outs.length===1?'חילוף':'חילופים'}`}</div>
-        <div class="tio">${!p.outs.length?`<div class="note">${p.lu?'בלי חילופים – רק לסדר את ההרכב':'להשאיר את הסגל כמו שהוא'}</div>`:''}${p.outs.map((o,j)=>`<div><span class="out">⬅ ${esc(o.name)} <small>(${ph[o.pos]} · ${f(o.tot,1)}${benchTag(o, p.benchStart)})</small></span> <span class="in">➜ ${esc(ins[j].name)} <small>(${ph[ins[j].pos]} · ${f(ins[j].tot,1)}${benchTag(ins[j], p.benchEnd)} · <bdi dir="ltr">${f(ins[j].price,0)}M</bdi>)</small> <button class="sxb" data-sx="${ins[j].s5id}" title="לא להכניס את ${esc(ins[j].name)} במחזור ${cur.r}">✕</button></span></div>`).join('')}${p.luTxt?`<div class="note">הרכב: ${p.luTxt}</div>`:''}</div>
+        <div class="tio">${!p.outs.length?`<div class="note">${p.lu?'בלי חילופים – רק לסדר את ההרכב':'להשאיר את הסגל כמו שהוא'}</div>`:''}${p.outs.map((o,j)=>`<div><span class="out">⬅ ${esc(o.name)} <small>(${ph[o.pos]} · ${planPts(o, p.benchStart)})</small></span> <span class="in">➜ ${esc(ins[j].name)} <small>(${ph[ins[j].pos]} · ${planPts(ins[j], p.benchEnd)} · <bdi dir="ltr">${f(ins[j].price,0)}M</bdi>)</small> <button class="sxb" data-sx="${ins[j].s5id}" title="לא להכניס את ${esc(ins[j].name)} במחזור ${cur.r}">✕</button></span></div>`).join('')}${p.luTxt?`<div class="note">הרכב: ${p.luTxt}</div>`:''}</div>
         <div class="tg"><b class="${gain>0.05?'up':''}">${sg(gain)}</b><small>${fix?'מול ההרכב ששמרת · ':''}סה"כ ${f(p.v,1)} · נשאר <bdi dir="ltr">${f(p.left,0)}M</bdi></small><div style="margin-top:6px">${on?`<span class="btn ghost sm">✓ מוחל במחזור ${cur.r}</span>`:`<span class="btn sm">החל במחזור ${cur.r}</span>`}</div></div></div>`; }).join('');
   // the replacement list for the clicked player / coach
   let picker = '';
