@@ -1821,6 +1821,34 @@ function recommend(sq, coach, bank, H, mode='auto', ctx={}){
   const mustIn = P.filter(p=>must.has(p.s5id) && !inSquad.has(p.s5id) && p.price!=null && POS3.includes(p.s5pos))
                   .map(p=>{ const fps=fpsH(p,p.injured); return {s5id:p.s5id, p, name:p.he||p.name, price:p.price, pos:p.s5pos, team:p.team, fps, tot:fps.reduce((a,b)=>a+b,0)}; });
   const val = (players, c) => { const v = squadValue(players, H, bo); return v==null ? null : v + (c?c.tot:0); };
+  // minimum gain per transfer: a plan is dropped when some of its transfers could be left out (the rest still legal:
+  // budget, 2 per club, a lineup) and the plan gains less than thr points for each one left out. Plans are still ranked by total.
+  const thr = ctx.thr || 0, vCache = new Map();
+  const worthIt = (outsP, insP, nc, tv) => {
+    if(!(thr>0)) return true;
+    const n = outsP.length + (nc?1:0);
+    for(const withC of nc ? [true,false] : [false]){
+      if(!withC && nc && cur && ex.has(cur.s5id)) continue;   // the coach the user wants out is always swapped
+      for(let j=0;j<=outsP.length;j++){
+        const m = j + (withC?1:0); if(m>=n) continue;
+        for(const so of combos(outsP, j)){
+          if(exOut.some(x=>!x.isCoach && outsP.includes(x) && !so.includes(x))) continue;
+          for(const si of combos(insP, j)){
+            if(mustIn.some(x=>insP.includes(x) && !si.includes(x))) continue;
+            const money = money0 + so.reduce((a,x)=>a+x.price,0) - si.reduce((a,x)=>a+x.price,0) + (withC ? (cur?cur.price:0) - nc.price : 0);
+            if(money < 0) continue;
+            const nsq = [...sq.filter(x=>!so.includes(x)), ...si], c = withC ? nc : baseCoach;
+            const club = {}; let ok = true; for(const x of [...nsq, c].filter(Boolean)){ club[x.team]=(club[x.team]||0)+1; if(club[x.team]>2){ ok=false; break; } } if(!ok) continue;
+            if(tv - (nsq.reduce((a,x)=>a+x.tot,0) + maxCap(nsq) + (c?c.tot:0)) >= thr*(n-m)) continue;   // cannot come close even at best
+            const key = nsq.map(x=>x.s5id).sort().join(',') + '|' + (c?c.s5id:'');
+            let v = vCache.get(key); if(v===undefined){ v = val(nsq, c); vCache.set(key, v); }
+            if(v==null) continue;
+            if(tv - v < thr*(n-m)) return false;
+          }
+        }
+      }
+    }
+    return true; };
   const baseV = val(sq, cur);
   const top = [];
   const push = plan => { top.push(plan); top.sort((a,b)=>b.v-a.v); if(top.length>3) top.pop(); };
@@ -1879,7 +1907,7 @@ function recommend(sq, coach, bank, H, mode='auto', ctx={}){
           if(top.length===3 && ub <= top[2].v) continue;
           const nsq = [...keep, ...ins], v = squadValue(nsq, H, bo); if(v==null) continue;
           const tv = v + coachV;
-          if(top.length<3 || tv>top[2].v) push({k:tk, v:tv, outs:[...extraOut, ...outs], ins:[...extraIn, ...ins, ...(nc?[nc]:[])],
+          if((top.length<3 || tv>top[2].v) && worthIt(outs.filter(x=>!x.isCoach), ins, nc, tv)) push({k:tk, v:tv, outs:[...extraOut, ...outs], ins:[...extraIn, ...ins, ...(nc?[nc]:[])],
                                                  left:m2-cost, squad:nsq, coach:nc||keepCoach});
         }
       }
@@ -2205,6 +2233,8 @@ function simNormalize(r){
   simSave(st);
 }
 // top 3 transfer plans for round r from the squad as it starts that round (after the earlier rounds' simulated transfers)
+// minimum gain per transfer in the simulator's plans (points over the rounds looked ahead), kept per league
+function simThr(){ try{ const v = localStorage.getItem(LSK('sim_thr')); return v==null ? 1 : +v; }catch(e){ return 1; } }
 function simRecommend(cur, RO, C){
   const W = MT.win || {}, H = Math.max(1, Math.min(SIM.H, RO.length - cur.h)), first = cur.h===0 && W.open;
   const sq = cur.sq0.map(x=>({...x, pend: first ? !!x.pend : false}));
@@ -2213,7 +2243,7 @@ function simRecommend(cur, RO, C){
   // the coach choice for this round: auto / keep / a coach that must be in (saved per round)
   let cm = String(((simLoad().coach||{})[cur.r]) || 'auto');
   if(co && cm===String(co.s5id)) cm = 'keep';
-  return recommend(sq, co, cur.bank0, H, cm, {limit:simLimitFull(cur.r, cur.h, C), free: first ? W.free : new Set(), boost:cur.bo, off:MT.off||0, sh:cur.h, must, ex});
+  return recommend(sq, co, cur.bank0, H, cm, {limit:simLimitFull(cur.r, cur.h, C), free: first ? W.free : new Set(), boost:cur.bo, off:MT.off||0, sh:cur.h, must, ex, thr:simThr()});
 }
 function simCard(x, h, isCap, isVc, ot){
   const y = {...x, ot};
@@ -2245,7 +2275,7 @@ function simRender(){
   const co = cur.coach ? coachCard({...cur.coach.c, price:cur.coach.price, ...(oppAt(cur.coach.team, cur.r)||{opp:null})}, cur.coach.fps[h], '', '', true).replace('<div class="ccard coachcard">', `<div class="ccard coachcard" data-sim="${cur.coach.s5id}">`) : '';
   // suggested plans for this round (from the squad as it starts the round), computed after the first paint and kept until something changes
   const left = RO.length - h, Hs = Math.max(1, Math.min(SIM.H, left));
-  const rkey = JSON.stringify([cur.r, Hs, cur.sq0.map(x=>x.s5id), cur.coach0&&cur.coach0.s5id, cur.bank0, cur.bo, cur.limit, MT.off||0, (st.must||{})[cur.r]||[], (st.ex||{})[cur.r]||[], (st.coach||{})[cur.r]||'auto']);
+  const rkey = JSON.stringify([cur.r, Hs, cur.sq0.map(x=>x.s5id), cur.coach0&&cur.coach0.s5id, cur.bank0, cur.bo, cur.limit, MT.off||0, (st.must||{})[cur.r]||[], (st.ex||{})[cur.r]||[], (st.coach||{})[cur.r]||'auto', simThr()]);
   if(SIM.recKey!==rkey){ SIM.rec = null; SIM.sel = 0;
     if(!SIM.busy){ SIM.busy = true; setTimeout(()=>{ try{ const rc = simRecommend(cur, RO, C), Hh = rc.H;
       // the gain is measured against the best lineup of the squad as it is (a captain change is free, not a transfer's gain);
@@ -2333,7 +2363,7 @@ function simRender(){
     ${benchRow(`ספסל · ${bo.bench?'100% (בונוס)':BENCH_LBL} · מחזור ${cur.r}${cur.edited?' · הרכב ששינית':''}`, lu.bench.map(x=>card(x).replace('class="ccard ','class="ccard bcard ')).join(''), co)}`:'<div class="warn">הסגל לא מאפשר הרכב חוקי</div>'}
     ${picker}
     <div class="phead" style="margin-top:16px"><h3>חילופים מומלצים למחזור ${cur.r}</h3>
-      ${left>1?`<label class="hzl">להסתכל קדימה: <select id="simH">${Array.from({length:left},(_,i)=>i+1).map(k=>`<option value="${k}" ${k===Hs?'selected':''}>${k===1?`מחזור ${cur.r} בלבד`:`${k} מחזורים (${cur.r}–${RO[h+k-1]})`}</option>`).join('')}</select></label>`:''}</div>
+      ${left>1?`<label class="hzl">להסתכל קדימה: <select id="simH">${Array.from({length:left},(_,i)=>i+1).map(k=>`<option value="${k}" ${k===Hs?'selected':''}>${k===1?`מחזור ${cur.r} בלבד`:`${k} מחזורים (${cur.r}–${RO[h+k-1]})`}</option>`).join('')}</select></label>`:''}<label class="hzl">רווח מינימלי לחילוף: <select id="simThr">${[0,0.5,1,2,3].map(v=>`<option value="${v}" ${v===simThr()?'selected':''}>${v?`${v} נק׳`:'ללא'}</option>`).join('')}</select></label></div>
     <div class="hint">3 התוכניות הטובות ביותר מהסגל כפי שהוא מתחיל את מחזור ${cur.r}${h?' (אחרי החילופים שעשית במחזורים הקודמים)':''}, עד ${simLimitFull(cur.r,h,C)} חילופים${cur.bo?' ועם הבונוס שסימנת':''}. "החל" מחליף את החילופים של מחזור ${cur.r} בתוכנית.</div>
     ${(()=>{ // force a coach for this round's plans (as in My Team)
       const cm = String((st.coach||{})[cur.r]||'auto'), c0 = cur.coach0, HH = Math.max(1, Math.min(Hs, RO.length - h));
@@ -2392,6 +2422,7 @@ function simRender(){
   box.querySelectorAll('[data-vc]').forEach(b=>b.onclick=()=>setLu(o=>{ o.vc = +b.dataset.vc; return o; }));
   box.querySelectorAll('[data-luauto]').forEach(b=>b.onclick=()=>{ const s = simLoad(); if(s.lu) delete s.lu[cur.r]; simSave(s); SIM.pick = null; simRender(); });
   const hs = $('#simH'); if(hs) hs.onchange = ()=>{ SIM.H = +hs.value; simRender(); };
+  const ts = $('#simThr'); if(ts) ts.onchange = ()=>{ try{ localStorage.setItem(LSK('sim_thr'), ts.value); }catch(e){} simRender(); };
   const cl = $('#simClose'); if(cl) cl.onclick = ()=>{ SIM.pick = null; simRender(); };
   const un = $('#simUndo'); if(un) un.onclick = ()=>{ const m = cur.done.find(x=>x.in===SIM.pick); if(m){ simMove(cur.r, m.in, m.out); SIM.pick = null; simRender(); } };
   const rs = $('#simReset'); if(rs) rs.onclick = ()=>{ if(confirm('למחוק את כל החילופים והבונוסים בסימולטור?')){ simSave({}); SIM.pick = null; simRender(); } };
