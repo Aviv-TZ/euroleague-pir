@@ -429,9 +429,9 @@ export_euroleague_web <- function(output_dir, site_dir, template_file,
   coach_next <- function(team) { if (!length(fut_rounds)) return(NULL); fx <- fut_fx[[as.character(fut_rounds[1])]]; k <- match(team, fx$Team)
     if (is.na(k)) NULL else list(opp=fx$Opponent[k], venue=fx$Venue[k]) }
   coaches <- if (!is.null(prices)) { cp <- prices[prices$s5pos == 'Coach',,drop=FALSE]
-    # A club listed with two coaches (e.g. after a coaching change): keep the one who scored in the
-    # most recent round - the other one is the replaced coach.
-    cp <- cp[order(cp$team, -ifelse(is.na(cp$lastRound), -1, cp$lastRound)),,drop=FALSE]
+    # A club listed with two coaches (e.g. after a coaching change): keep the active one - the fantasy game marks the
+    # replaced coach as missing (and moves teams holding him to the new card) - then the one who scored most recently.
+    cp <- cp[order(cp$team, cp$injured, -ifelse(is.na(cp$lastRound), -1, cp$lastRound)),,drop=FALSE]
     dropped <- cp$he[duplicated(cp$team)]
     if (length(dropped)) message('Coaches: replaced coach(es) dropped: ', paste(dropped, collapse=', '))
     cp <- cp[!duplicated(cp$team),,drop=FALSE]
