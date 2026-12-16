@@ -1026,7 +1026,14 @@ function feedHtml(){
   const sg = d => `<b class="${d>0?'up':'down'}"><bdi dir="ltr">${d>0?'+':''}${f(d,0)}</bdi></b>`;
   // with your team loaded: what each change does to you against the field = the change x (your share of it - the share of
   // teams holding him). Your share: captain 2, starter 1, bench ½ (EuroLeague) / 0 (Winner League), the coach 1, not yours 0.
-  const myW = new Map((MT.sq||[]).map(x=>[x.s5id, x.s5id===MT.capId ? 2 : x.reserve ? BENCH_W : 1]));
+  // a starter who did not play once his team's games are over: the bench player of his position counts in full instead,
+  // and a captain who did not play passes the captain's double to the vice-captain
+  const sq = MT.sq || [], act = x => { const a = x.p ? getActual(x.p) : null; return a ? a.pir : null; };
+  const out = y => act(y)==null && teamRoundOver(y.team), subIn = new Set();
+  POS3.forEach(q=>{ const n = sq.filter(y=>!y.reserve && y.pos===q && out(y)).length;
+    sq.filter(x=>x.reserve && x.pos===q).slice(0, n).forEach(x=>subIn.add(x.s5id)); });
+  const capOut = sq.some(x=>x.s5id===MT.capId && out(x));
+  const myW = new Map(sq.map(x=>[x.s5id, x.s5id===MT.capId ? 2 : capOut && x.s5id===MT.vcId ? 2 : x.reserve ? (subIn.has(x.s5id) ? 1 : BENCH_W) : 1]));
   if(MT.coach && MT.coach.s5id!=null) myW.set(MT.coach.s5id, 1);
   const net = myW.size > 0;
   const sgN = v => `<b class="${v>0.05?'up':v<-0.05?'down':''}"><bdi dir="ltr">${v>0.05?'+':''}${f(Math.abs(v)<0.05?0:v,1)}</bdi></b>`;
