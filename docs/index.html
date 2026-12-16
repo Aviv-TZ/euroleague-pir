@@ -705,6 +705,7 @@ async function pollWinner(){
         return k.length >= 6 && bd <= 2 ? best : null; };
       for(const [side,team,opp] of [['home',g.home,g.away],['away',g.away,g.home]])
         for(const p of b[side]||[]){
+          if(!(p.sec > 0)) continue;   // on the roster but no minutes: did not play (0 points with minutes still counts as played)
           const sx = {pts:p.pts, reb:p.oreb+p.dreb, ast:p.ast, stl:p.stl, blk:p.blk, to:p.to, pf:p.f, fd:p.fd};
           if(p.m2!=null) Object.assign(sx, {m2:p.m2, x2:p.x2, m3:p.m3, x3:p.x3, m1:p.m1, x1:p.x1}); else sx.xs = p.miss;
           rows.push({raw:ours.get(loose(p.name)+'|'+team) || near(p.name, team) || wkey(p.name), disp:p.name, team, opp, game:String(g.game), pir:fpW(p), min:Math.round(p.sec/6)/10, status:'live', asof:b.asof||new Date().toISOString(), s:sx}); }
