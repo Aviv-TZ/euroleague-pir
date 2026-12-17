@@ -1742,7 +1742,7 @@ function renderOwnMoves(){
     rows.push({...x, n:a-b, d:100*(a-b)/OWN.size, now:100*a/OWN.size, was:100*b/B.size, rel:s1-s0}); };
   P.forEach(p=>{ if(p.s5id!=null) add({p, name:p.he||p.name, team:p.team, pos:p.pos_he||'', v:fpsOf(p,false,1,off)[0], ot: off ? oppTxt(oppNR(p.team)) : oppShort(p)}, p.s5id); });
   (D.coaches||[]).forEach(c=>add({c, name:c.he||c.raw, team:c.team, pos:'מאמן', v:coachFpN(c,0,off), ot: off ? oppTxt(oppNR(c.team)) : coachOpp(c)}, c.s5id));
-  const up = rows.filter(x=>x.n>0).sort((a,b)=>b.n-a.n).slice(0,10), downOf = list => list.filter(x=>x.rel<-0.05).sort((a,b)=>a.rel-b.rel).slice(0,10);
+  const up = rows.filter(x=>x.d>=0.05).sort((a,b)=>b.n-a.n).slice(0,10), downOf = list => list.filter(x=>x.rel<-0.05).sort((a,b)=>a.rel-b.rel).slice(0,10);
   // players who are out (injured / not in the projection) are left out: nobody buys them, which says nothing new
   const playing = x => x.p && !x.p.injured && !(off ? (nextOf(x.p)||x.p).out3 : x.p.out3) && x.v > 0;
   const down = downOf(rows.filter(playing)), downC = downOf(rows.filter(x=>x.c));
