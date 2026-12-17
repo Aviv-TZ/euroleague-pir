@@ -1902,6 +1902,7 @@ function recommend(sq, coach, bank, H, mode='auto', ctx={}){
       const money = money0 + outs.reduce((s,x)=>s+x.price,0);
       if(money < 0) continue;
       const club = {}; [...keep, keepCoach].filter(Boolean).forEach(x=>club[x.team]=(club[x.team]||0)+1);
+      if(Object.values(club).some(n=>n>2)) continue;   // e.g. a forced coach from a club with 2 players kept: one of them has to go
       const nPl = k - (coachOut?1:0);
       // an incoming player may be of another position, as long as the squad still has a legal lineup (checked below)
       const cand = [];
