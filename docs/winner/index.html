@@ -2189,6 +2189,11 @@ function simBuild(useMoves=true){
   const RO = simRounds(), st = simLoad(), C = simChips(st), moves = useMoves ? (st.moves||[]).filter(m=>RO.includes(m.r)) : [];
   let sq = MT.sq.map(x=>simItem(x.s5id, x)), coach = MT.coach ? simItem(MT.coach.s5id, {...MT.coach, isCoach:true}) : null, bank = MT.bank;
   let L = luStart(sq);
+  // for the gain of the transfers: a player brought in who has no projection in a round (injured / out) is counted
+  // there as the player he replaced - his transfer neither adds nor costs (the round's total still counts him as 0)
+  const orig = new Map();   // incoming s5id -> the player he replaced at the start of the chain
+  const neutral = (arr, h) => arr.map(x=>{ const o = x && orig.get(x.s5id); return o && !(x.fps[h]>0) && o.fps[h]>0 ? {...x, fps:x.fps.map((v,k)=>k===h?o.fps[h]:v)} : x; });
+  const totOf = (arr, c, h, bo, LL) => { const l = lineupFixed(arr, h, bo, LL) || lineupAt(arr, h, bo); return (l?l.v:0) + (c ? c.fps[h] : 0); };
   return RO.map((r,h)=>{
     const sq0 = [...sq], coach0 = coach, bank0 = bank, L0 = L, done = [], bad = [];
     for(const m of moves.filter(m=>m.r===r)){
@@ -2198,6 +2203,7 @@ function simBuild(useMoves=true){
       const why = !o ? (moves.some(x=>x.r<r && x.out===m.out) ? 'sold' : 'gone') : !i ? 'unknown' : has(m.in) ? 'has' : (!!o.isCoach !== !!i.isCoach) ? 'kind' : '';
       if(why){ bad.push({...m, why}); continue; }
       if(o.isCoach) coach = i; else { sq = sq.map(x=>x===o?i:x); L = luMove(L, sq, o, i, h); }
+      if(useMoves){ const o0 = orig.get(o.s5id) || o; if(o0.s5id===i.s5id) orig.delete(i.s5id); else orig.set(i.s5id, o0); }
       bank += o.price - i.price; done.push({...m, o, i});
     }
     const club = {}; [...sq, coach].filter(Boolean).forEach(x=>club[x.team]=(club[x.team]||0)+1);
@@ -2211,8 +2217,12 @@ function simBuild(useMoves=true){
     const luPrev = edOk ? lineupFixed(sq, h, bo, Lmv) : null;
     const l0 = (ed0 && lineupFixed(sq0, h, bo, ed0)) || lineupFixed(sq0, h, bo, L0);
     const tot0 = (l0?l0.v:0) + (coach0 ? coach0.fps[h] : 0);   // the same round without this round's transfers
+    // the same two with players lacking a projection counted as the players they replaced (for the gains shown)
+    const [cN] = neutral([coach], h), [c0N] = neutral([coach0], h);
+    const totN = totOf(neutral(sq, h), cN, h, bo, L), tot0N = totOf(neutral(sq0, h), c0N, h, bo, (ed0 && lineupFixed(sq0, h, bo, ed0)) ? ed0 : L0);
+    const nIds = [...sq, coach].filter(x=>x && orig.has(x.s5id) && !(x.fps[h]>0)).map(x=>x.name);
     return {r, h, sq:[...sq], coach, bank, sq0, coach0, bank0, L0, L, done, bad, limit:simLimit(r,h,C), bo, lu, luBad, edited:edOk, luStale:!!ed0 && !edOk,
-            luPrev, tot:(lu?lu.v:0)+cv, tot0, over:Object.entries(club).filter(([t,n])=>n>2).map(([t])=>t)};
+            luPrev, tot:(lu?lu.v:0)+cv, tot0, totN, tot0N, nIds, over:Object.entries(club).filter(([t,n])=>n>2).map(([t])=>t)};
   });
 }
 // A plan's points: its transfers on top of your lineup (incoming players take the leavers' places). A plan may also
@@ -2291,7 +2301,8 @@ function simRender(){
   const st = simLoad(), C = simChips(st), R = simBuild(), B = simBuild(false);
   if(!RO.includes(SIM.r)) SIM.r = RO[0];
   const cur = R.find(x=>x.r===SIM.r), base = B.find(x=>x.r===SIM.r), h = cur.h;
-  const sumR = R.reduce((s,x)=>s+x.tot,0), sumB = B.reduce((s,x)=>s+x.tot,0);
+  const sumR = R.reduce((s,x)=>s+x.tot,0), sumB = B.reduce((s,x)=>s+x.tot,0), sumN = R.reduce((s,x)=>s+x.totN,0);
+  const noProj = [...new Set(R.flatMap(x=>x.nIds))];
   const sg = v => `<bdi dir="ltr">${v>0.05?'+':''}${f(v,1)}</bdi>`;
   const ph = {Guard:'ג',Forward:'פ',Center:'ס',Coach:'מאמן'};
   const W = MT.win || {};
@@ -2379,9 +2390,9 @@ function simRender(){
     <div class="hint">לחץ על שחקן או על המאמן כדי להחליף אותו במחזור שנבחר, או החל אחת מהתוכניות המומלצות. החילופים נשמרים במכשיר הזה לקבוצה שלך וממשיכים למחזורים הבאים, עד ${RO.length} מחזורים קדימה (כמה שיש תחזית). ההרכב והקפטן לא נבחרים בשבילך: הם מתחילים כמו באתר הפנטזי וממשיכים ממחזור למחזור, ושחקן שנכנס בחילוף תופס את המקום של מי שיצא. אפשר לשנות אותם בלחיצה על שחקן (להכניס מהספסל, להוריד לספסל, לבחור קפטן), והשינוי נשאר גם במחזורים הבאים. המחירים = המחירים הנוכחיים.</div>
     <div class="seg simtabs" id="simTabs" style="display:flex;flex-wrap:wrap;margin:10px 0">${tabs}</div>
     <div class="kpis">
-      <div class="kpi"><span>צפי מחזור ${cur.r}</span><b>${f(cur.tot,1)}</b><small>בלי חילופים במחזור הזה: ${f(cur.tot0,1)} (${sg(cur.tot-cur.tot0)})</small></div>
+      <div class="kpi"><span>צפי מחזור ${cur.r}</span><b>${f(cur.tot,1)}</b><small>בלי חילופים במחזור הזה: ${f(cur.tot0,1)} (${sg(cur.totN-cur.tot0N)})${cur.nIds.length?`<br>בלי צפי, לא נספר ברווח: ${cur.nIds.map(esc).join(', ')}`:''}</small></div>
       <div class="kpi"><span>חילופים במחזור</span><b>${cur.done.length}/${cur.limit}</b><small>בקופה: <bdi dir="ltr">${f(cur.bank,0)}M</bdi></small></div>
-      <div class="kpi"><span>סה"כ ${RO[0]}–${RO[RO.length-1]}</span><b>${f(sumR,1)}</b><small>בלי שום חילוף: ${f(sumB,1)} (${sg(sumR-sumB)} מכל החילופים)</small></div></div>
+      <div class="kpi"><span>סה"כ ${RO[0]}–${RO[RO.length-1]}</span><b>${f(sumR,1)}</b><small>בלי שום חילוף: ${f(sumB,1)} (${sg(sumN-sumB)} מכל החילופים${noProj.length?`; בלי ${noProj.map(esc).join(', ')} – אין צפי`:''})</small></div></div>
     <div class="bons" id="simChips">בונוסים למחזור ${cur.r}: ${[1,3,4,2].map(chipBtn).join('')}</div>
     ${warn.length?`<div class="warn">${warn.map(w=>`<div style="margin:3px 0">${w}</div>`).join('')}</div>`:''}
     ${cur.done.length?`<div class="note" style="margin:8px 0">${cur.done.map(m=>`<div><span class="out">⬅ ${esc(m.o.name)} <small>(${ph[m.o.pos]}, ${f(m.o.fps[h],1)})</small></span> <span class="in">➜ ${esc(m.i.name)} <small>(${f(m.i.price,0)}M, ${f(m.i.fps[h],1)})</small></span> <button class="btn ghost sm" data-undo="${m.in}">ביטול</button></div>`).join('')}</div>`:''}
