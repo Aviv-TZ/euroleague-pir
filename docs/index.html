@@ -795,7 +795,7 @@ const PREV = {data:null};
 async function loadPrev(){
   if(location.protocol==='file:') return;
   const j = await fetch('prev_round.json?t='+Date.now(), {cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);
-  if(j && j.round===(M.next_round||0)-1 && (j.rows||[]).length){ PREV.data = canonTeams(j); renderTops(); renderPlayer(); }
+  if(j && j.round===(M.next_round||0)-1 && (j.rows||[]).length){ PREV.data = canonTeams(j); applyInjuries(); renderAll(); }
 }
 function actualTopTable(){
   // the round in progress, or (before it starts) the round that just ended with its saved predictions
@@ -1702,7 +1702,12 @@ async function loadOwn(){
 // EuroLeague injury report (basketnews.com, docs/injuries.json): "Out" counts as out, like the fantasy site's flag
 const INJ = {map:new Map(), updated:null, page:null};
 P.forEach(p=>{ p.injS5 = !!p.injured; });
-function applyInjuries(){ P.forEach(p=>{ const r = INJ.map.get(p.raw+'||'+p.team); p.injBN = r || null; p.injured = !!p.injS5 || !!(r && r.status==='Out'); }); }
+// the fantasy site's flag can stay on after a player is back (e.g. Maledon: flagged after missing a round, then played
+// the next one in full): ignored when he played in the round that just ended and the injury report does not list him
+function playedLast(p){ return !!(PREV.data && PREV.data.rows.some(r=>r.raw===p.raw && r.team===p.team && r.min>0)); }
+function applyInjuries(){ P.forEach(p=>{ const r = INJ.map.get(p.raw+'||'+p.team); p.injBN = r || null;
+  p.injStale = !!p.injS5 && SITE.league==='euroleague' && !!INJ.updated && !r && playedLast(p);
+  p.injured = (!!p.injS5 && !p.injStale) || !!(r && r.status==='Out'); }); }
 async function loadInjuries(){
   if(location.protocol==='file:' || SITE.league!=='euroleague') return;
   const get = u => fetch(u, {cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);
@@ -2768,7 +2773,7 @@ function playerCard(p){
     ${injBanner(p)}
     ${h2hBlock(p)}
     <div class="chips">
-      ${p.price!=null?`<span class="chip">מחיר פנטזי<b>${f(p.price,0)}M</b></span>`:''}${ownTxt(p)?`<span class="chip">אחזקה<b>${ownTxt(p)}</b></span>`:''}${p.injured?`<span class="chip warnchip">${p.injS5?'פצוע/חסר באתר הפנטזי':'בחוץ לפי דיווח הפציעות'}</span>`:''}
+      ${p.price!=null?`<span class="chip">מחיר פנטזי<b>${f(p.price,0)}M</b></span>`:''}${ownTxt(p)?`<span class="chip">אחזקה<b>${ownTxt(p)}</b></span>`:''}${p.injured?`<span class="chip warnchip">${p.injS5?'פצוע/חסר באתר הפנטזי':'בחוץ לפי דיווח הפציעות'}</span>`:''}${p.injStale?`<span class="chip" title="אתר הפנטזי עדיין מסמן אותו, אבל הוא שיחק במחזור הקודם ודיווח הפציעות לא מזכיר אותו – נחשב כשיר">מסומן פצוע באתר הפנטזי · שיחק במחזור הקודם</span>`:''}
       <span class="chip">משחקים<b>${p.games}</b></span>
       <span class="chip">פנטזי עונה<b>${f(p.avg,2)}</b></span>
       <span class="chip">פנטזי ${p.l5n} אחרונים<b>${f(p.l5,2)}</b></span>
