@@ -117,6 +117,38 @@ def season_box(sch):
         rows += r
     return pd.DataFrame(rows)
 
+# ---------------- the round being played: forecast frozen at its first tip ----------------
+def freeze_round(players, R0, fx, now):
+    """Round R0 under way (its first game tipped off 30 minutes ago or more, the deadline): put back the R0 forecast of
+    the page being replaced - either made before the tip, or already frozen - so results never feed their own forecast.
+    Returns that page (for the coaches), or None when the round has not started or no such page exists."""
+    tips = [g.utc for v in fx.get(R0, {}).values() for (_, _, g) in v]
+    if not tips or now < min(tips) - timedelta(minutes=30): return None
+    try: old = json.load(open(os.path.join(OUT, 'data.json'), encoding='utf-8'))
+    except Exception: return None
+    m = old.get('meta') or {}
+    if m.get('next_round') != R0: return None
+    pre = m.get('generated_utc') and datetime.fromisoformat(m['generated_utc'].replace('Z', '+00:00')) < min(tips) - timedelta(minutes=30)
+    if not (pre or m.get('frozen_round') == R0): return None
+    by = {(x['raw'], x['team']): x for x in old.get('players') or []}
+    n = 0
+    for x in players:
+        o = by.get((x['raw'], x['team']))
+        if not o or not x.get('fut') or not o.get('fut'): continue
+        x['fut'][0] = o['fut'][0]; x['cm'] = o.get('cm'); x['ranked'] = o.get('ranked', x['ranked']); x['reason'] = o.get('reason')
+        if 'g0' in o: x['g0'] = o['g0']
+        else: x.pop('g0', None)
+        if x.get('gr') and o.get('gr'): x['gr'][0] = o['gr'][0]
+        n += 1
+    print(f'round {R0} under way: its forecast kept as at the tip for {n} players', flush=True)
+    return old
+
+def freeze_coaches(coaches, old):
+    by = {c['team']: c for c in old.get('coaches') or []}
+    for c in coaches:
+        o = by.get(c['team'])
+        if o and c.get('fut') and o.get('fut'): c['fut'][0] = o['fut'][0]; c['games0'] = o.get('games0', c.get('games0'))
+
 # ---------------- model rows ----------------
 def to_model(b):
     b = b.copy(); b['team'] = b.team.map(nt); b['opp'] = b.opp.map(nt); b['player'] = b.name.map(nn)
@@ -303,6 +335,9 @@ def main():
         for x in players:
             if x['raw'] in ph: x['img'] = ph[x['raw']]
     except Exception as e: print('photos failed:', e, flush=True)
+    # the round being played keeps the forecast it had when its first game tipped off: a game already played must not
+    # feed the projection it is judged against (actual vs projected, ranks, the round's hits); later rounds keep updating
+    frozen = freeze_round(players, R0, fx, now)
     ranked = sorted([x for x in players if x['ranked']], key=lambda x: -x['fut'][0])
     resid_lo, resid_hi = -12.0, 14.0
     for i, x in enumerate(ranked):
@@ -352,6 +387,7 @@ def main():
         nxt = (fx[rounds[0]].get(c.team) or [None])[0] if rounds else None
         coaches.append(dict(raw=c['name'], he=c['name'], team=c.team, price=int(c.price), s5id=int(c.s5id), logo=s5teams[c.teamId]['logo'],
                             injured=bool(c.injured), fut=coach_fut(c.team), games0=coach_games(c.team), opp=nxt[0] if nxt else None, venue=('Home' if nxt[1] else 'Away') if nxt else None))
+    if frozen: freeze_coaches(coaches, frozen)
     # ---- opponents: fantasy points a game allowed to each position (weighted by minutes), season and last 5 ----
     pos3 = ['Guard', 'Forward', 'Center']
     def allowed(rows):
@@ -385,7 +421,7 @@ def main():
     abbr = {}
     for t in set(short) | set(logos):
         abbr[t] = next((v for k, v in AB if k in t), short.get(t, t))
-    meta = dict(model='component', league='winner', generated_utc=now.strftime('%Y-%m-%dT%H:%M:%SZ'), season=f'{CYEAR - 1}/{str(CYEAR)[2:]}',
+    meta = dict(model='component', league='winner', frozen_round=R0 if frozen else None, generated_utc=now.strftime('%Y-%m-%dT%H:%M:%SZ'), season=f'{CYEAR - 1}/{str(CYEAR)[2:]}',
                 n_ranked=len(ranked), n_players=len(players), fut_rounds=rounds, next_round=R0, fantasy_round_ids=frs,
                 last_complete_round=int(max(complete)) if complete else None, backtest=bt, team_short=short, team_abbr=abbr, team_logo=logos)
     data = dict(meta=meta, fixtures=fixtures, players=players, round_hits=[], coaches=coaches,
