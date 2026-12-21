@@ -2192,7 +2192,8 @@ function simBuild(useMoves=true){
   // for the gain of the transfers: a player brought in who has no projection in a round (injured / out) is counted
   // there as the player he replaced - his transfer neither adds nor costs (the round's total still counts him as 0)
   const orig = new Map();   // incoming s5id -> the player he replaced at the start of the chain
-  const neutral = (arr, h) => arr.map(x=>{ const o = x && orig.get(x.s5id); return o && !(x.fps[h]>0) && o.fps[h]>0 ? {...x, fps:x.fps.map((v,k)=>k===h?o.fps[h]:v)} : x; });
+  const noP = v => !Number.isFinite(v) || v===0;   // no projection (injured / none) - a negative one (coaches) is a real projection
+  const neutral = (arr, h) => arr.map(x=>{ const o = x && orig.get(x.s5id); return o && noP(x.fps[h]) && !noP(o.fps[h]) ? {...x, fps:x.fps.map((v,k)=>k===h?o.fps[h]:v)} : x; });
   const totOf = (arr, c, h, bo, LL) => { const l = lineupFixed(arr, h, bo, LL) || lineupAt(arr, h, bo); return (l?l.v:0) + (c ? c.fps[h] : 0); };
   return RO.map((r,h)=>{
     const sq0 = [...sq], coach0 = coach, bank0 = bank, L0 = L, done = [], bad = [];
@@ -2220,7 +2221,7 @@ function simBuild(useMoves=true){
     // the same two with players lacking a projection counted as the players they replaced (for the gains shown)
     const [cN] = neutral([coach], h), [c0N] = neutral([coach0], h);
     const totN = totOf(neutral(sq, h), cN, h, bo, L), tot0N = totOf(neutral(sq0, h), c0N, h, bo, (ed0 && lineupFixed(sq0, h, bo, ed0)) ? ed0 : L0);
-    const nIds = [...sq, coach].filter(x=>x && orig.has(x.s5id) && !(x.fps[h]>0)).map(x=>x.name);
+    const nIds = [...sq, coach].filter(x=>x && orig.has(x.s5id) && noP(x.fps[h])).map(x=>x.name);
     return {r, h, sq:[...sq], coach, bank, sq0, coach0, bank0, L0, L, done, bad, limit:simLimit(r,h,C), bo, lu, luBad, edited:edOk, luStale:!!ed0 && !edOk,
             luPrev, tot:(lu?lu.v:0)+cv, tot0, totN, tot0N, nIds, over:Object.entries(club).filter(([t,n])=>n>2).map(([t])=>t)};
   });
