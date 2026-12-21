@@ -268,7 +268,9 @@ def main():
     now = datetime.now(timezone.utc)
     sch = fantasy_rounds(sch, S5)
     fs = sch[sch.fr.notna()]
-    open_fr = sorted(fs[fs.utc > now - timedelta(hours=2.5)].fr.unique())
+    # a round stays on the page until 12 hours after its last game ends (as on the EuroLeague site): the night's results
+    # stay visible (actual points, my team, the feed) before the page moves on to the next round
+    open_fr = sorted(fs[fs.utc > now - timedelta(hours=2.5 + 12)].fr.unique())
     R0f = int(open_fr[0]) if open_fr else int(fs.fr.max())
     frs = [f for f in sorted(fs.fr.unique()) if f >= R0f][:5]
     label = {int(f): int(fs[fs.fr == f].frl.iloc[0]) for f in frs}
