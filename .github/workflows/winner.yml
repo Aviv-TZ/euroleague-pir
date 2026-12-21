@@ -5,6 +5,7 @@ name: Winner League page
 on:
   schedule:
     - cron: '23 */3 * * *'
+    - cron: '3 5,6 * * *'   # just after 08:00 Israel time (summer / winter): the switch to the next round
     - cron: '53 17-22 * * 0,1,2,3,4,6'
   workflow_dispatch:
 
