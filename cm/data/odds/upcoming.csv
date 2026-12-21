@@ -1,63 +1,53 @@
 fixtureId,league,start,team1,team2,hasOdds
-id1100013873263260,euroleague,2026-12-15T17:00:00.000Z,Maccabi Tel-Aviv,BC Zalgiris Kaunas,True
-id1100013873263538,euroleague,2026-12-15T17:15:00.000Z,Anadolu Efes SK,KK Partizan Belgrade,True
-id1100013873263258,euroleague,2026-12-15T19:15:00.000Z,Fenerbahce Istanbul,Hapoel Tel-Aviv,True
-id1100013873263262,euroleague,2026-12-15T19:30:00.000Z,Valencia Basket,Dubai Basketball,True
-id1100013873263264,euroleague,2026-12-15T19:30:00.000Z,Virtus Bologna,ASVEL Lyon-Villeurbanne,True
-id1100013873263266,euroleague,2026-12-15T19:45:00.000Z,Paris Basketball,BC Olympiakos Piraeus,True
-id1100013873263268,euroleague,2026-12-15T19:45:00.000Z,Real Madrid,Bayern Munich,True
-id1100013873263270,euroleague,2026-12-16T17:00:00.000Z,Besiktas JK,Olimpia Milano,True
-id1100013873263272,euroleague,2026-12-16T19:15:00.000Z,Panathinaikos BC,KK Crvena zvezda Belgrade,True
-id1100013873263274,euroleague,2026-12-16T19:30:00.000Z,Baskonia Vitoria-Gasteiz,FC Barcelona,True
-id1100013873263280,euroleague,2026-12-17T18:00:00.000Z,Hapoel Tel-Aviv,BC Zalgiris Kaunas,True
-id1100013873263278,euroleague,2026-12-17T19:00:00.000Z,Fenerbahce Istanbul,Maccabi Tel-Aviv,True
-id1100013873263282,euroleague,2026-12-17T19:00:00.000Z,ASVEL Lyon-Villeurbanne,Dubai Basketball,True
-id1100013873263284,euroleague,2026-12-17T19:45:00.000Z,Real Madrid,Valencia Basket,True
-id1100013873263286,euroleague,2026-12-18T17:30:00.000Z,Anadolu Efes SK,Olimpia Milano,True
-id1100013873263288,euroleague,2026-12-18T18:30:00.000Z,BC Olympiakos Piraeus,KK Partizan Belgrade,True
-id1100013873263294,euroleague,2026-12-18T19:00:00.000Z,Bayern Munich,Panathinaikos BC,True
-id1100013873263290,euroleague,2026-12-18T19:30:00.000Z,KK Crvena zvezda Belgrade,Besiktas JK,True
-id1100013873263292,euroleague,2026-12-18T19:30:00.000Z,Baskonia Vitoria-Gasteiz,Paris Basketball,True
-id1100013873263296,euroleague,2026-12-18T19:45:00.000Z,FC Barcelona,Virtus Bologna,True
-id1100013873263298,euroleague,2026-12-22T17:00:00.000Z,Besiktas JK,Fenerbahce Istanbul,False
-id1100013873263300,euroleague,2026-12-22T18:45:00.000Z,Hapoel Tel-Aviv,KK Partizan Belgrade,False
-id1100013873263302,euroleague,2026-12-22T19:00:00.000Z,ASVEL Lyon-Villeurbanne,FC Barcelona,False
-id1100013873263304,euroleague,2026-12-22T19:00:00.000Z,Bayern Munich,BC Olympiakos Piraeus,False
-id1100013873263306,euroleague,2026-12-22T19:30:00.000Z,Virtus Bologna,Real Madrid,False
-id1100013873263308,euroleague,2026-12-23T16:00:00.000Z,Dubai Basketball,Panathinaikos BC,False
-id1100013873263310,euroleague,2026-12-23T18:00:00.000Z,BC Zalgiris Kaunas,Valencia Basket,False
-id1100013873263312,euroleague,2026-12-23T19:00:00.000Z,KK Crvena zvezda Belgrade,Baskonia Vitoria-Gasteiz,False
-id1100013873263314,euroleague,2026-12-23T19:05:00.000Z,Maccabi Tel-Aviv,Anadolu Efes SK,False
-id1100013873263316,euroleague,2026-12-23T19:30:00.000Z,Olimpia Milano,Paris Basketball,False
-id1100013873263318,euroleague,2026-12-29T17:45:00.000Z,Fenerbahce Istanbul,Panathinaikos BC,False
-id1100013873263320,euroleague,2026-12-29T19:00:00.000Z,Hapoel Tel-Aviv,Maccabi Tel-Aviv,False
-id1100013873263322,euroleague,2026-12-29T19:30:00.000Z,Baskonia Vitoria-Gasteiz,Valencia Basket,False
-id1100013873263324,euroleague,2026-12-29T19:45:00.000Z,KK Partizan Belgrade,BC Zalgiris Kaunas,False
-id1100013873263326,euroleague,2026-12-29T20:00:00.000Z,Real Madrid,Dubai Basketball,False
-id1100013873263328,euroleague,2026-12-30T17:30:00.000Z,Anadolu Efes SK,FC Barcelona,False
-id1100013873263330,euroleague,2026-12-30T19:00:00.000Z,ASVEL Lyon-Villeurbanne,BC Olympiakos Piraeus,False
-id1100013873263332,euroleague,2026-12-30T19:00:00.000Z,Bayern Munich,Besiktas JK,False
-id1100013873263334,euroleague,2026-12-30T19:30:00.000Z,Virtus Bologna,Olimpia Milano,False
-id1100013873263336,euroleague,2026-12-30T19:45:00.000Z,Paris Basketball,KK Crvena zvezda Belgrade,False
-id1100119774527844,israel,2026-12-18T11:00:00.000Z,Hapoel Holon BC,Maccabi Ashdod,False
-id1100119774527834,israel,2026-12-19T17:15:00.000Z,Maccabi Rishon LeZion,Hapoel Tel-Aviv,False
-id1100119774527840,israel,2026-12-20T16:30:00.000Z,Hapoel Haemek,Maccabi Tel-Aviv,False
-id1100119774527846,israel,2026-12-20T18:55:00.000Z,Hapoel Jerusalem,Maccabi Ironi Ramat Gan,False
-id1100119774527836,israel,2026-12-21T17:45:00.000Z,Hapoel Beer Sheva,Bnei Herzliya Basket,False
-id1100119774527838,israel,2026-12-21T18:00:00.000Z,Ironi Ness Ziona,Hapoel Eilat,False
-id1100119774527842,israel,2026-12-21T18:15:00.000Z,Ironi Kiryat ATA,Hapoel Galil Elyon,False
+id1100013873263298,euroleague,2026-12-22T17:00:00.000Z,Besiktas JK,Fenerbahce Istanbul,True
+id1100013873263300,euroleague,2026-12-22T18:45:00.000Z,Hapoel Tel-Aviv,KK Partizan Belgrade,True
+id1100013873263302,euroleague,2026-12-22T19:00:00.000Z,ASVEL Lyon-Villeurbanne,FC Barcelona,True
+id1100013873263304,euroleague,2026-12-22T19:00:00.000Z,Bayern Munich,BC Olympiakos Piraeus,True
+id1100013873263306,euroleague,2026-12-22T19:30:00.000Z,Virtus Bologna,Real Madrid,True
+id1100013873263308,euroleague,2026-12-23T16:00:00.000Z,Dubai Basketball,Panathinaikos BC,True
+id1100013873263310,euroleague,2026-12-23T18:00:00.000Z,BC Zalgiris Kaunas,Valencia Basket,True
+id1100013873263312,euroleague,2026-12-23T19:00:00.000Z,KK Crvena zvezda Belgrade,Baskonia Vitoria-Gasteiz,True
+id1100013873263314,euroleague,2026-12-23T19:05:00.000Z,Maccabi Tel-Aviv,Anadolu Efes SK,True
+id1100013873263316,euroleague,2026-12-23T19:30:00.000Z,Olimpia Milano,Paris Basketball,True
+id1100013873263318,euroleague,2026-12-29T17:45:00.000Z,Fenerbahce Istanbul,Panathinaikos BC,True
+id1100013873263320,euroleague,2026-12-29T19:00:00.000Z,Hapoel Tel-Aviv,Maccabi Tel-Aviv,True
+id1100013873263322,euroleague,2026-12-29T19:30:00.000Z,Baskonia Vitoria-Gasteiz,Valencia Basket,True
+id1100013873263324,euroleague,2026-12-29T19:45:00.000Z,KK Partizan Belgrade,BC Zalgiris Kaunas,True
+id1100013873263326,euroleague,2026-12-29T20:00:00.000Z,Real Madrid,Dubai Basketball,True
+id1100013873263328,euroleague,2026-12-30T17:30:00.000Z,Anadolu Efes SK,FC Barcelona,True
+id1100013873263330,euroleague,2026-12-30T19:00:00.000Z,ASVEL Lyon-Villeurbanne,BC Olympiakos Piraeus,True
+id1100013873263332,euroleague,2026-12-30T19:00:00.000Z,Bayern Munich,Besiktas JK,True
+id1100013873263334,euroleague,2026-12-30T19:30:00.000Z,Virtus Bologna,Olimpia Milano,True
+id1100013873263336,euroleague,2026-12-30T19:45:00.000Z,Paris Basketball,KK Crvena zvezda Belgrade,True
+id1100013873263338,euroleague,2027-01-06T19:30:00.000Z,FC Barcelona,Besiktas JK,False
+id1100013873263344,euroleague,2027-01-07T17:20:00.000Z,Maccabi Tel-Aviv,Panathinaikos BC,False
+id1100013873263340,euroleague,2027-01-07T17:30:00.000Z,Anadolu Efes SK,Fenerbahce Istanbul,False
+id1100013873263342,euroleague,2027-01-07T18:00:00.000Z,BC Zalgiris Kaunas,Paris Basketball,False
+id1100013873263346,euroleague,2027-01-07T19:30:00.000Z,Olimpia Milano,Hapoel Tel-Aviv,False
+id1100013873263348,euroleague,2027-01-07T19:30:00.000Z,Valencia Basket,KK Partizan Belgrade,False
+id1100013873263356,euroleague,2027-01-07T19:45:00.000Z,Real Madrid,BC Olympiakos Piraeus,False
+id1100013873263350,euroleague,2027-01-08T16:00:00.000Z,Dubai Basketball,Bayern Munich,False
+id1100013873263352,euroleague,2027-01-08T19:00:00.000Z,KK Crvena zvezda Belgrade,ASVEL Lyon-Villeurbanne,False
+id1100013873263354,euroleague,2027-01-08T19:30:00.000Z,Baskonia Vitoria-Gasteiz,Virtus Bologna,False
 id1100119774527858,israel,2026-12-25T11:00:00.000Z,Hapoel Tel-Aviv,Hapoel Galil Elyon,False
-id1100119774527860,israel,2026-12-26T18:55:00.000Z,Maccabi Tel-Aviv,Ironi Ness Ziona,False
+id1100119774527860,israel,2026-12-26T16:15:00.000Z,Maccabi Tel-Aviv,Ironi Ness Ziona,False
 id1100119774527848,israel,2026-12-27T16:30:00.000Z,Hapoel Eilat,Hapoel Haemek,False
 id1100119774527854,israel,2026-12-27T18:15:00.000Z,Hapoel Jerusalem,Ironi Kiryat ATA,False
 id1100119774527852,israel,2026-12-28T17:55:00.000Z,Bnei Herzliya Basket,Hapoel Holon BC,False
 id1100119774527850,israel,2026-12-28T18:05:00.000Z,Maccabi Ashdod,Maccabi Rishon LeZion,False
 id1100119774527856,israel,2026-12-28T18:15:00.000Z,Maccabi Ironi Ramat Gan,Hapoel Beer Sheva,False
-id1100119774527766,israel,2027-01-02T16:00:00.000Z,Hapoel Beer Sheva,Maccabi Tel-Aviv,False
-id1100119774527862,israel,2027-01-03T16:00:00.000Z,Hapoel Eilat,Maccabi Tel-Aviv,False
-id1100119774527864,israel,2027-01-03T16:00:00.000Z,Maccabi Rishon LeZion,Hapoel Jerusalem,False
-id1100119774527866,israel,2027-01-03T16:00:00.000Z,Hapoel Galil Elyon,Bnei Herzliya Basket,False
-id1100119774527868,israel,2027-01-03T16:00:00.000Z,Ironi Ness Ziona,Hapoel Holon BC,False
-id1100119774527870,israel,2027-01-03T16:00:00.000Z,Hapoel Haemek,Maccabi Ashdod,False
-id1100119774527872,israel,2027-01-03T16:00:00.000Z,Ironi Kiryat ATA,Hapoel Beer Sheva,False
-id1100119774527874,israel,2027-01-03T16:00:00.000Z,Hapoel Tel-Aviv,Maccabi Ironi Ramat Gan,False
+id1100119774527868,israel,2027-01-01T11:00:00.000Z,Ironi Ness Ziona,Hapoel Holon BC,False
+id1100119774527766,israel,2027-01-02T16:30:00.000Z,Hapoel Beer Sheva,Maccabi Tel-Aviv,False
+id1100119774527864,israel,2027-01-02T17:15:00.000Z,Maccabi Rishon LeZion,Hapoel Jerusalem,False
+id1100119774527866,israel,2027-01-03T16:30:00.000Z,Hapoel Galil Elyon,Bnei Herzliya Basket,False
+id1100119774527874,israel,2027-01-03T18:55:00.000Z,Hapoel Tel-Aviv,Maccabi Ironi Ramat Gan,False
+id1100119774527862,israel,2027-01-04T16:30:00.000Z,Hapoel Eilat,Maccabi Tel-Aviv,False
+id1100119774527870,israel,2027-01-04T17:30:00.000Z,Hapoel Haemek,Maccabi Ashdod,False
+id1100119774527872,israel,2027-01-06T17:40:00.000Z,Ironi Kiryat ATA,Hapoel Beer Sheva,False
+id1100119774527884,israel,2027-01-09T17:15:00.000Z,Hapoel Holon BC,Hapoel Tel-Aviv,False
+id1100119774527886,israel,2027-01-10T16:30:00.000Z,Hapoel Jerusalem,Hapoel Galil Elyon,False
+id1100119774527882,israel,2027-01-10T17:00:00.000Z,Ironi Ness Ziona,Maccabi Rishon LeZion,False
+id1100119774527888,israel,2027-01-10T18:55:00.000Z,Maccabi Tel-Aviv,Bnei Herzliya Basket,False
+id1100119774527876,israel,2027-01-11T17:55:00.000Z,Hapoel Eilat,Ironi Kiryat ATA,False
+id1100119774527880,israel,2027-01-11T18:05:00.000Z,Hapoel Beer Sheva,Hapoel Haemek,False
+id1100119774527878,israel,2027-01-11T18:15:00.000Z,Maccabi Ashdod,Maccabi Ironi Ramat Gan,False
