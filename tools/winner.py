@@ -394,6 +394,16 @@ def main():
         nxt = (fx[rounds[0]].get(c.team) or [None])[0] if rounds else None
         coaches.append(dict(raw=c['name'], he=c['name'], team=c.team, price=int(c.price), s5id=int(c.s5id), logo=s5teams[c.teamId]['logo'],
                             injured=bool(c.injured), fut=coach_fut(c.team), games0=coach_games(c.team), opp=nxt[0] if nxt else None, venue=('Home' if nxt[1] else 'Away') if nxt else None))
+    # a club with more than one coach card (a coaching change: the old card is marked missing): keep the active one,
+    # the others' ids go in alt (their owners count in the ownership)
+    by = {}
+    for c in coaches: by.setdefault(c['team'], []).append(c)
+    coaches = []
+    for t, cs in by.items():
+        cs.sort(key=lambda c: c['injured'])
+        k = dict(cs[0])
+        if len(cs) > 1: k['alt'] = [c['s5id'] for c in cs[1:]]
+        coaches.append(k)
     if frozen: freeze_coaches(coaches, frozen)
     # ---- opponents: fantasy points a game allowed to each position (weighted by minutes), season and last 5 ----
     pos3 = ['Guard', 'Forward', 'Center']
