@@ -1,47 +1,48 @@
 Downloading games from official EuroLeague API, season E2026
 Games returned: 380 / API total: 380
 First game fields: id, identifier, gameCode, season, group, phaseType, round, roundAlias, roundName, played, date, confirmedDate, confirmedHour, localTimeZone, localDate, utcDate, local, road, audience, audienceConfirmed, socialFeed, operationsCode, referee1, referee2, referee3, referee4, venue, isNeutralVenue, gameStatus, winner
-Candidate games: 180
-Roster records available: 998
+Candidate games: 190
+Roster records available: 1004
 First valid box score fields: local, road
-Game 178 local: 12 players; opponent=Virtus Bologna; section fields=coach,players,team,total
-Game 178 road: 12 players; opponent=FC Barcelona; section fields=coach,players,team,total
-Checked 10/180 games; valid player rows: 222
-Checked 20/180 games; valid player rows: 447
-Checked 30/180 games; valid player rows: 672
-Checked 40/180 games; valid player rows: 898
-Checked 50/180 games; valid player rows: 1117
-Checked 60/180 games; valid player rows: 1340
-Checked 70/180 games; valid player rows: 1564
-Checked 80/180 games; valid player rows: 1783
-Checked 90/180 games; valid player rows: 2007
-Checked 100/180 games; valid player rows: 2226
-Checked 110/180 games; valid player rows: 2455
-Checked 120/180 games; valid player rows: 2675
-Checked 130/180 games; valid player rows: 2903
-Checked 140/180 games; valid player rows: 3135
-Checked 150/180 games; valid player rows: 3365
-Checked 160/180 games; valid player rows: 3593
-Checked 170/180 games; valid player rows: 3820
-Checked 180/180 games; valid player rows: 4046
-Successful box scores: 180; failed game requests: 0; valid rows: 4046; skipped records sampled: 100
+Game 190 local: 12 players; opponent=Paris Basketball; section fields=coach,players,team,total
+Game 190 road: 12 players; opponent=Armani Olimpia Milan; section fields=coach,players,team,total
+Checked 10/190 games; valid player rows: 224
+Checked 20/190 games; valid player rows: 446
+Checked 30/190 games; valid player rows: 671
+Checked 40/190 games; valid player rows: 896
+Checked 50/190 games; valid player rows: 1122
+Checked 60/190 games; valid player rows: 1341
+Checked 70/190 games; valid player rows: 1564
+Checked 80/190 games; valid player rows: 1788
+Checked 90/190 games; valid player rows: 2007
+Checked 100/190 games; valid player rows: 2231
+Checked 110/190 games; valid player rows: 2450
+Checked 120/190 games; valid player rows: 2679
+Checked 130/190 games; valid player rows: 2899
+Checked 140/190 games; valid player rows: 3127
+Checked 150/190 games; valid player rows: 3359
+Checked 160/190 games; valid player rows: 3589
+Checked 170/190 games; valid player rows: 3817
+Checked 180/190 games; valid player rows: 4044
+Checked 190/190 games; valid player rows: 4270
+Successful box scores: 190; failed game requests: 0; valid rows: 4270; skipped records sampled: 100
 First skipped lines: 
-game 175 player BALDWIN, PATRICK position 2 seconds 0 PIR 0 opponent Besiktas Fuzul Istanbul
-game 175 player AKSU, YAGIZ position 1 seconds 0 PIR 0 opponent Crvena Zvezda Meridianbet Belgrade
-game 175 player DOTSON, DEVON position 1 seconds 0 PIR 0 opponent Crvena Zvezda Meridianbet Belgrade
-game 179 player GIFFEY, NIELS position 2 seconds 0 PIR 0 opponent Panathinaikos AKTOR Athens
-game 180 player NETZIPOGLOU, OMIROS position 1 seconds 0 PIR 0 opponent Partizan Mozzart Bet Belgrade
-game 180 player PLOTAS, NIKOLAOS position 1 seconds 0 PIR 0 opponent Partizan Mozzart Bet Belgrade
-game 176 player FENEMEN, RUZGAR position 1 seconds 0 PIR 0 opponent Armani Olimpia Milan
-game 176 player KARUTASU, DARIUS position 2 seconds 0 PIR 0 opponent Armani Olimpia Milan
-game 176 player ONYEMA, ZE'RIK position 3 seconds 0 PIR 0 opponent Anadolu Efes Istanbul
-game 176 player TONUT, STEFANO position 1 seconds 0 PIR 0 opponent Anadolu Efes Istanbul
-game 174 player MOORE, OMARI position 1 seconds 0 PIR 0 opponent Real Madrid
-game 173 player MAHMUTOGLU, MELIH position 1 seconds 0 PIR 0 opponent Maccabi Rapyd Tel Aviv
-Player rows by position: Guard=1662; Forward=1543; Center=841
+game 190 player ONYEMA, ZE'RIK position 3 seconds 0 PIR 0 opponent Paris Basketball
+game 189 player RAYMAN, WILLIAM position 2 seconds 0 PIR 0 opponent Anadolu Efes Istanbul
+game 189 player FENEMEN, RUZGAR position 1 seconds 0 PIR 0 opponent Maccabi Rapyd Tel Aviv
+game 189 player KARUTASU, DARIUS position 2 seconds 0 PIR 0 opponent Maccabi Rapyd Tel Aviv
+game 186 player BALDWIN, PATRICK position 2 seconds 0 PIR 0 opponent Kosner Baskonia Vitoria-Gasteiz
+game 186 player MOTLEY, JOHNATHAN position 3 seconds 0 PIR 0 opponent Kosner Baskonia Vitoria-Gasteiz
+game 188 player LO, MAODO position 1 seconds 0 PIR 0 opponent Valencia Basket
+game 188 player PUERTO, JOSEP position 1 seconds 0 PIR 0 opponent Zalgiris Kaunas
+game 187 player DIAKITE, MAMADI position 3 seconds 0 PIR 0 opponent Panathinaikos AKTOR Athens
+game 187 player MORAITIS, DIMITRIS position 1 seconds 0 PIR 0 opponent Dubai Basketball
+game 184 player VOIGTMANN, JOHANNES position 3 seconds 0 PIR 0 opponent Olympiacos Piraeus
+game 184 player JONES, TYRIQUE position 3 seconds 0 PIR 0 opponent FC Bayern Munich
+Player rows by position: Guard=1757; Forward=1628; Center=885
 Recent-game window: 50 unique games across 20 opponents
-Fully completed rounds with parsed box scores: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18
-Frozen out-of-sample evaluation on E2026 rounds: 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18
+Fully completed rounds with parsed box scores: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19
+Frozen out-of-sample evaluation on E2026 rounds: 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19
 Distinct teams in player data: 20; in next fixtures: 20
-Upcoming games: 10; next team fixtures: 20; eligible recommendations: 259; top picks: 10
-Created /home/runner/work/euroleague-pir/euroleague-pir/output/EuroLeague_2026-27_FP_real_data.xlsx with 4046 rows and 2 Top 8 rankings; position counts: Guard 1662, Forward 1543, Center 841
+Upcoming games: 10; next team fixtures: 20; eligible recommendations: 262; top picks: 10
+Created /home/runner/work/euroleague-pir/euroleague-pir/output/EuroLeague_2026-27_FP_real_data.xlsx with 4270 rows and 2 Top 8 rankings; position counts: Guard 1757, Forward 1628, Center 885
