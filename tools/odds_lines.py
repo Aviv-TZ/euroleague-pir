@@ -132,6 +132,42 @@ def upcoming_lines(only=None, pre=None):
     with open(os.path.join(ROOT, 'docs', 'coach_lines.json'), 'w', encoding='utf-8') as fh: json.dump(out, fh, ensure_ascii=False)
     print('upcoming lines:', {k: len(v) for k, v in out.items() if k != 'updated_utc'}, '| fixtures answered', len(R), 'named', sum(1 for f in R if f.get('participant1Name') or f.get('fixtureId') in UP), flush=True)
 
+if '--usage' in sys.argv:   # the plan's quota and use only (the account call is free; personal details are never printed)
+    a = call('account') or {}
+    print('plan:', [{k: x.get(k) for k in ('request_limit', 'requests_used', 'valid_from', 'valid_to') if k in x} for x in a.get('subscriptions') or []])
+    sys.exit(0)
+
+if '--propshist' in sys.argv:   # backtest data: closing player lines of this season's finished EuroLeague games (price history is free)
+    lim = int(sys.argv[sys.argv.index('--propshist') + 1])
+    PB = ('1xbet', 'betano', '20bet')
+    MK = call('markets', sportId=11) or []   # 1 request: market names, lines and outcome names
+    info = {str(m.get('marketId')): m for m in MK} if isinstance(MK, list) else {}
+    with open(os.path.join(D, 'lines.csv')) as fh:
+        fx = [r for r in csv.DictReader(fh) if r['league'] == 'euroleague' and r['start'] >= '2026-09-01' and r['start'][:19] < time.strftime('%Y-%m-%dT%H:%M:%S', time.gmtime())]
+    fx = fx[-lim:] if lim > 0 else fx
+    fn = os.path.join(D, 'props_hist.csv'); out = []; shown = False
+    for i, r in enumerate(fx):
+        H = call('historical-odds', wait=5.5, fixtureId=r['fixtureId'], bookmakers=','.join(PB)) or {}
+        t = r['start'].replace('.000Z', '').replace('Z', '')
+        for bk, v in ((H.get('bookmakers') or {}).items()):
+            for mid, m in (v.get('markets') or {}).items():
+                mi = info.get(str(mid)) or {}; nm = mi.get('marketName') or ''
+                if 'Player' not in nm: continue
+                for oid, o in (m.get('outcomes') or {}).items():
+                    on = next((u.get('outcomeName') for u in mi.get('outcomes') or [] if str(u.get('outcomeId')) == str(oid)), oid)
+                    for pk, ent in (o.get('players') or {}).items():
+                        if pk == '0' or not ent: continue
+                        if not shown: print('  entry keys:', list(ent[0].keys()) if isinstance(ent, list) else type(ent)); shown = True
+                        xs = [e for e in ent if e.get('createdAt', '') < t] if isinstance(ent, list) else []
+                        if not xs: continue
+                        e = max(xs, key=lambda e: e['createdAt'])
+                        out.append(dict(fixtureId=r['fixtureId'], start=r['start'], team1=r['team1'], team2=r['team2'], book=bk, pid=pk,
+                                        player=e.get('playerName') or '', market=nm, line=mi.get('handicap'), outcome=on, price=e.get('price')))
+        print(f'  {i + 1}/{len(fx)} {r["team1"]} - {r["team2"]}: {len(out)} rows so far', flush=True)
+    with open(fn, 'w', newline='') as fh:
+        w = csv.DictWriter(fh, fieldnames=['fixtureId', 'start', 'team1', 'team2', 'book', 'pid', 'player', 'market', 'line', 'outcome', 'price']); w.writeheader(); w.writerows(out)
+    print('props_hist.csv rows:', len(out)); sys.exit(0)
+
 if '--props' in sys.argv:   # one-off check (3 requests): which market types bookmakers offer for EuroLeague games, player props included
     arg = sys.argv[sys.argv.index('--props') + 1].split(':')
     fids = arg[0].split(','); who = [w.lower() for w in arg[1].split(',')] if len(arg) > 1 else []
