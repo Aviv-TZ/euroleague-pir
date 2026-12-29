@@ -132,6 +132,32 @@ def upcoming_lines(only=None, pre=None):
     with open(os.path.join(ROOT, 'docs', 'coach_lines.json'), 'w', encoding='utf-8') as fh: json.dump(out, fh, ensure_ascii=False)
     print('upcoming lines:', {k: len(v) for k, v in out.items() if k != 'updated_utc'}, '| fixtures answered', len(R), 'named', sum(1 for f in R if f.get('participant1Name') or f.get('fixtureId') in UP), flush=True)
 
+if '--props' in sys.argv:   # one-off check (3 requests): which market types bookmakers offer for EuroLeague games, player props included
+    fids = sys.argv[sys.argv.index('--props') + 1].split(',')
+    MK = call('markets', sportId=11) or []
+    names = {str(m.get('marketId')): m for m in MK} if isinstance(MK, list) else {}
+    print('basketball markets on OddsPapi:', len(names))
+    pm = [m for m in names.values() if 'player' in json.dumps(m).lower()]
+    print('of them mention a player:', len(pm), '| e.g.', sorted({m.get('marketName') or m.get('marketType') or '' for m in pm})[:25])
+    for fid in fids:
+        x = call('odds', fixtureId=fid) or {}
+        print('\nfixture', fid, x.get('participant1Name'), '-', x.get('participant2Name'), x.get('startTime'))
+        for bk, v in sorted((x.get('bookmakerOdds') or {}).items()):
+            mk = v.get('markets') or {}
+            kinds, players, ex = {}, set(), []
+            for mid, m in mk.items():
+                info = names.get(str(mid)) or {}
+                nm = info.get('marketName') or info.get('marketType') or M.get(mid, {}).get('t') or mid
+                kinds[nm] = kinds.get(nm, 0) + 1
+                for oid, o in (m.get('outcomes') or {}).items():
+                    for pk, pv in (o.get('players') or {}).items():
+                        if pk != '0':
+                            players.add(pk)
+                            if len(ex) < 4: ex.append((nm, info.get('handicap'), {k: pv.get(k) for k in ('playerName', 'price', 'bookmakerOutcomeId') if isinstance(pv, dict) and k in pv}))
+            print(f'  {bk}: {len(mk)} markets, {len(players)} players | ' + ', '.join(f'{k} x{n}' for k, n in sorted(kinds.items(), key=lambda z: -z[1])[:12]))
+            for e in ex: print('     e.g.', e)
+    sys.exit(0)
+
 if '--diag' in sys.argv:   # 1 request: which bookmakers price one upcoming fixture now, and whether a spread is there
     fid = sys.argv[sys.argv.index('--diag') + 1]
     x = call('odds', fixtureId=fid) or {}

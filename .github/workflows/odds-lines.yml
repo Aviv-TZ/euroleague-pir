@@ -36,6 +36,7 @@ jobs:
           ODDSPAPI_KEY: ${{ secrets.ODDSPAPI_KEY }}
         run: |
           D="${{ github.event.inputs.diag }}"
+          if [[ "$D" == props:* ]]; then python3 -u tools/odds_lines.py --props "${D#props:}"; exit 0; fi   # one-off: market types incl. player props
           if [ "$D" = "any" ]; then python3 -u tools/odds_lines.py --upcoming --any          # upcoming lines even beyond 3 days
           elif [ "$D" = "books" ]; then python3 -u tools/odds_lines.py --books                  # every bookmaker's closing line this season (free)
           elif [ -n "$D" ]; then python3 -u tools/odds_lines.py --diag "$D"; exit 0
