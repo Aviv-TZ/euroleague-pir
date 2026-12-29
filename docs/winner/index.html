@@ -1708,7 +1708,20 @@ function playedLast(p){ return !!(PREV.data && PREV.data.rows.some(r=>r.raw===p.
 function applyInjuries(){ P.forEach(p=>{ const r = INJ.map.get(p.raw+'||'+p.team); p.injBN = r || null;
   p.injStale = !!p.injS5 && SITE.league==='euroleague' && !!INJ.updated && (r ? (r.source==='official' && r.status==='Ready') : playedLast(p));
   p.injured = (!!p.injS5 && !p.injStale) || !!(r && r.status==='Out'); }); }
+// Winner League: injury news (Walla / ynet / sport5, docs/winner/news_inj.json) - notes on the player card only
+const NEWS_HE = {'out':'לא ישחק', 'out_long':'בחוץ לתקופה ארוכה', 'doubtful':'בספק', 'injured':'פציעה', 'back':'חוזר לשחק',
+                 'personal':'נעדר מסיבות אישיות', 'coach':'מחוץ לסגל – החלטת המאמן', 'left':'עזב את הקבוצה'};
+async function loadNews(){
+  if(location.protocol==='file:' || SITE.league!=='winner') return;
+  const j = await fetch('news_inj.json?t='+Date.now(), {cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);
+  if(!j || INJ.updated===j.updated_utc) return;
+  const now = new Date().toISOString();
+  INJ.updated = j.updated_utc;
+  INJ.map = new Map((j.players||[]).filter(r=>r.raw && r.team && (!r.until || r.until > now)).map(r=>[r.raw+'||'+r.team, Object.assign({news:true}, r)]));
+  P.forEach(p=>{ p.injBN = INJ.map.get(p.raw+'||'+p.team) || null; }); renderAll();
+}
 async function loadInjuries(){
+  if(SITE.league==='winner') return loadNews();
   if(location.protocol==='file:' || SITE.league!=='euroleague') return;
   const get = u => fetch(u, {cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);
   const own = location.hostname.endsWith('.github.io') ? location.hostname.split('.')[0] : null;
@@ -1723,6 +1736,10 @@ async function loadInjuries(){
 const INJ_HE = {'Out':'בחוץ', 'Doubtful':'בספק גדול', 'Game-time':'החלטה לפני המשחק', 'Uncertain':'לא ודאי', 'Expected':'צפוי לשחק', 'Ready':'כשיר'};
 function injBanner(p){
   const r = p && p.injBN; if(!r) return '';
+  if(r.news){ const bad = ['out','out_long','left','personal','coach'].includes(r.status), good = r.status==='back';
+    return `<div class="note" style="margin-top:8px;padding:8px 10px;border-radius:10px;background:${good?'rgba(46,160,67,.12)':bad?'rgba(229,72,77,.12)':'rgba(232,163,23,.12)'}">
+      <b>דיווח בתקשורת: ${NEWS_HE[r.status]||esc(r.status)}</b><br><span style="display:block">${esc(r.note||'')}</span>
+      <small><a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.src||'כתבה')}</a> · ${dayFmt.format(new Date(r.date))} · זיהוי אוטומטי מכתבה, ייתכנו טעויות</small></div>`; }
   const bad = r.status==='Out' || r.status==='Doubtful';
   return `<div class="note" style="margin-top:8px;padding:8px 10px;border-radius:10px;background:${bad?'rgba(229,72,77,.12)':'rgba(232,163,23,.12)'}">
     <b>דיווח פציעות: ${INJ_HE[r.status]||esc(r.status)}</b>${r.round?` · ${esc(r.round)}`:''}<br><span dir="ltr" style="display:block;text-align:left">${esc(r.note||'')}</span>
