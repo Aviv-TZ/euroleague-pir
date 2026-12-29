@@ -37,8 +37,8 @@ jobs:
         run: |
           D="${{ github.event.inputs.diag }}"
           if [ "$D" = "usage" ]; then python3 -u tools/odds_lines.py --usage; exit 0; fi
-          if [[ "$D" == propshist:* ]]; then python3 -u tools/odds_lines.py --propshist "${D#propshist:}"
-            git config user.name "el-bot"; git config user.email "el-bot@users.noreply.github.com"; git add cm/data/odds/props_hist.csv
+          if [[ "$D" == propshist:* ]]; then python3 -u tools/odds_lines.py --pidnames; python3 -u tools/odds_lines.py --propshist "${D#propshist:}"
+            git config user.name "el-bot"; git config user.email "el-bot@users.noreply.github.com"; git add cm/data/odds/props_hist.csv cm/data/odds/prop_players.csv
             git commit -q -m "Player lines history (backtest) $(date -u +%Y-%m-%dT%H:%MZ)" || exit 0
             for i in 1 2 3; do git pull -q --rebase -X theirs origin main && git push -q && exit 0; git rebase --abort 2>/dev/null; sleep 5; done; exit 1; fi
           if [[ "$D" == props:* ]]; then python3 -u tools/odds_lines.py --props "${D#props:}"; exit 0; fi   # one-off: market types incl. player props

@@ -139,6 +139,21 @@ if '--usage' in sys.argv:   # the plan's quota and use only (the account call is
     print('  account fields:', sorted(k for k in a.keys()), '| numbers:', {k: v for k, v in a.items() if isinstance(v, (int, float)) and not isinstance(v, bool)})
     sys.exit(0)
 
+if '--pidnames' in sys.argv:   # player ids -> names from the current EuroLeague odds (1 request per bookmaker)
+    names = {}
+    for bk in ('20bet', 'betano', '1xbet'):
+        R = call('odds-by-tournaments', wait=1.2, tournamentIds=str(LEAGUES['euroleague']), bookmaker=bk) or []
+        for f in R if isinstance(R, list) else []:
+            for v in (f.get('bookmakerOdds') or {}).values():
+                for m in (v.get('markets') or {}).values():
+                    for o in (m.get('outcomes') or {}).values():
+                        for pk, pv in (o.get('players') or {}).items():
+                            if pk != '0' and isinstance(pv, dict) and pv.get('playerName'): names[pk] = pv['playerName']
+        print(bk, 'players named so far:', len(names), flush=True)
+    with open(os.path.join(D, 'prop_players.csv'), 'w', newline='') as fh:
+        w = csv.writer(fh); w.writerow(['pid', 'player']); w.writerows(sorted(names.items()))
+    sys.exit(0)
+
 if '--propshist' in sys.argv:   # backtest data: closing player lines of this season's finished EuroLeague games (price history is free)
     lim = int(sys.argv[sys.argv.index('--propshist') + 1])
     PB = ('1xbet', 'betano', '20bet')
