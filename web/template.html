@@ -1698,14 +1698,15 @@ async function loadOwn(){
   if(Array.isArray(j.inj)){ const s = new Set(j.inj.map(Number)); P.forEach(p=>{ if(p.s5id!=null) p.injS5 = s.has(Number(p.s5id)); }); OWN.injAt = j.updated_utc; applyInjuries(); }
   renderAll(); renderOwnMoves(); renderAbsences();
 }
-// EuroLeague injury report (basketnews.com, docs/injuries.json): "Out" counts as out, like the fantasy site's flag
+// EuroLeague injury report (docs/injuries.json): basketnews.com, overridden for the players it names by the league's
+// official report (club-confirmed, out on game day). "Out" counts as out; an official "available" clears the fantasy flag
 const INJ = {map:new Map(), updated:null, page:null};
 P.forEach(p=>{ p.injS5 = !!p.injured; });
 // the fantasy site's flag can stay on after a player is back (e.g. Maledon: flagged after missing a round, then played
 // the next one in full): ignored when he played in the round that just ended and the injury report does not list him
 function playedLast(p){ return !!(PREV.data && PREV.data.rows.some(r=>r.raw===p.raw && r.team===p.team && r.min>0)); }
 function applyInjuries(){ P.forEach(p=>{ const r = INJ.map.get(p.raw+'||'+p.team); p.injBN = r || null;
-  p.injStale = !!p.injS5 && SITE.league==='euroleague' && !!INJ.updated && !r && playedLast(p);
+  p.injStale = !!p.injS5 && SITE.league==='euroleague' && !!INJ.updated && (r ? (r.source==='official' && r.status==='Ready') : playedLast(p));
   p.injured = (!!p.injS5 && !p.injStale) || !!(r && r.status==='Out'); }); }
 async function loadInjuries(){
   if(location.protocol==='file:' || SITE.league!=='euroleague') return;
@@ -1715,7 +1716,7 @@ async function loadInjuries(){
   const j = [await get('injuries.json?t='+Date.now()), own && repo ? await get(`https://raw.githubusercontent.com/${own}/${repo}/main/docs/injuries.json?t=${Date.now()}`) : null]
     .filter(x=>x && x.updated_utc).sort((x,y)=>y.updated_utc.localeCompare(x.updated_utc))[0];
   if(!j || INJ.updated===j.updated_utc) return;
-  INJ.updated = j.updated_utc; INJ.page = j.page_modified;
+  INJ.updated = j.updated_utc; INJ.page = j.page_modified; INJ.off = j.official_modified || null;
   INJ.map = new Map((j.players||[]).filter(r=>r.raw && r.site_team).map(r=>[r.raw+'||'+r.site_team, r]));
   applyInjuries(); renderAll();
 }
@@ -1725,7 +1726,7 @@ function injBanner(p){
   const bad = r.status==='Out' || r.status==='Doubtful';
   return `<div class="note" style="margin-top:8px;padding:8px 10px;border-radius:10px;background:${bad?'rgba(229,72,77,.12)':'rgba(232,163,23,.12)'}">
     <b>דיווח פציעות: ${INJ_HE[r.status]||esc(r.status)}</b>${r.round?` · ${esc(r.round)}`:''}<br><span dir="ltr" style="display:block;text-align:left">${esc(r.note||'')}</span>
-    <small>basketnews.com${INJ.page?` · עודכן ${dayFmt.format(new Date(INJ.page))}`:''}</small></div>`;
+    <small>${r.source==='official' ? `הדיווח הרשמי של היורוליג${INJ.off?` · עודכן ${dayFmt.format(new Date(INJ.off))}`:''}` : `basketnews.com${INJ.page?` · עודכן ${dayFmt.format(new Date(INJ.page))}`:''}`}</small></div>`;
 }
 // Since the transfer window opened. The fantasy site only publishes how many times each player was picked: it goes
 // up when he is bought and does not go down when he is sold. So:
