@@ -135,6 +135,8 @@ def upcoming_lines(only=None, pre=None):
 if '--usage' in sys.argv:   # the plan's quota and use only (the account call is free; personal details are never printed)
     a = call('account') or {}
     print('plan:', [{k: x.get(k) for k in ('request_limit', 'requests_used', 'valid_from', 'valid_to') if k in x} for x in a.get('subscriptions') or []])
+    for x in a.get('subscriptions') or []: print('  subscription fields:', sorted(x.keys()), '| numbers:', {k: v for k, v in x.items() if isinstance(v, (int, float)) and not isinstance(v, bool)})
+    print('  account fields:', sorted(k for k in a.keys()), '| numbers:', {k: v for k, v in a.items() if isinstance(v, (int, float)) and not isinstance(v, bool)})
     sys.exit(0)
 
 if '--propshist' in sys.argv:   # backtest data: closing player lines of this season's finished EuroLeague games (price history is free)
