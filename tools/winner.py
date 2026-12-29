@@ -337,6 +337,23 @@ def main():
                             date=nxt[2].utc.strftime('%Y-%m-%d') if nxt else None, games_in_round=len(ng), ranked=reason is None, reason=reason,
                             fut=fut, price=int(p.price), s5id=int(p.s5id), s5pos=ppos, injured=bool(p.injured), out3=out3, cm=cmx,
                             **({'g0': g0} if len(g0) > 1 else {}), **({'gr': gr} if gr else {})))
+    # Maccabi / Hapoel Tel Aviv: a long absence in the EuroLeague's official injury report (weeks, months, surgery) holds here
+    # too - the Winner fantasy site does not always flag it (e.g. Kamar Baldwin, out 6-8 weeks). Game-specific absences
+    # ("won't travel", "ruled out for the game") are about the EuroLeague game only and are not used.
+    try:
+        I = json.load(open(os.path.join(ROOT, 'docs', 'injuries.json'))); E = json.load(open(os.path.join(ROOT, 'docs', 'data.json')))
+        fresh = I.get('official_modified') and (datetime.now(timezone.utc) - pd.Timestamp(I['official_modified']).to_pydatetime()).days <= 10
+        he = {(q['raw'], q['team']): q.get('he') for q in E['players']}
+        CLUB = {'Maccabi': 'מכבי', 'Hapoel': 'הפועל'}
+        for r in (I.get('players') or []) if fresh else []:
+            if r.get('source') != 'official' or not r.get('long'): continue
+            ck = next((v for k, v in CLUB.items() if k in (r.get('site_team') or '') and 'Tel Aviv' in r['site_team']), None)
+            h = he.get((r['raw'], r['site_team']))
+            if not ck or not h: continue
+            for x in players:
+                if x['team'].startswith(ck) and 'תל אביב' in x['team'] and nn(x['name']) == nn(h) and not x['injured']:
+                    x['injured'] = True; x['inj_note'] = r['long']; print('injured per the EuroLeague report:', x['name'], '|', r['long'], flush=True)
+    except Exception as e: print('EuroLeague injury report not applied:', e, flush=True)
     try:
         ph = photos(allbox, [x['raw'] for x in players])
         for x in players:

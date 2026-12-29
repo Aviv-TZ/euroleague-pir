@@ -52,6 +52,7 @@ def match(P):
 OFF = 'https://www.euroleaguebasketball.com/en/news/injury-report-round-{r}-el{s}'
 OUT_LONG = ('out for', 'out until', 'sidelined', 'season-ending', 'out indefinitely', 'will be out', 'will miss round', 'will not feature')
 OUT_W = ('ruled out', 'will miss', "won't travel", 'not travelled', 'not traveled', 'did not travel', 'only absentee') + OUT_LONG
+LONG_W = ('out until', 'sidelined for', 'season-ending', 'out indefinitely', 'surgery', ' weeks', ' months', 'extended period', 'for the season')
 def off_status(c, club_line):
     c = c.lower()
     if 'game-time decision' in c or 'game-day decision' in c: return 'Game-time'
@@ -74,7 +75,7 @@ def official(D):
     def team_of(n):
         t = toks(n); best = max(teams, key=lambda c: len(t & toks(c)))
         return best if t & toks(best) else None
-    res, club, first = {}, None, False
+    res, club, first, longs = {}, None, False, {}
     for mt in re.finditer(r'<(h[2-4]|p)\b[^>]*>(.*?)</\1>', s, re.S):
         tag, txt = mt.group(1), re.sub(r'\s+', ' ', html.unescape(re.sub(r'<[^>]+>', '', mt.group(2)))).strip()
         if not txt: continue
@@ -94,13 +95,17 @@ def official(D):
             if not hit and re.match(r'\s*(he|she|they|both)\b', cl, re.I): hit = prev   # "He is listed as available ..."
             prev = hit or prev
             st = off_status(cl, club_line)
+            if any(w in cl.lower() for w in LONG_W) or re.search(r'\bout for (at least |about |up to )?(a|one|two|three|four|five|six|several|\d+)\b', cl.lower()):   # a long absence (weeks / months / surgery): also holds in the domestic league
+                for q in hit: longs[q['raw']] = cl.strip()[:240]
             if not st or (not club_line and st not in ('Out', 'Ready')): continue
             for q in hit:
                 if True:
                     k = q['raw']; old = res.get(k)
                     if old and old['_club'] and not club_line: continue   # the club's own statement wins
                     res[k] = dict(team=club, name=q['raw'], status=st, round=f'Round {R}', note=cl.strip()[:240], site_team=club, raw=k, source='official', _club=club_line)
-    for v in res.values(): v.pop('_club', None)
+    for v in res.values():
+        v.pop('_club', None)
+        if v['raw'] in longs and v['status'] == 'Out': v['long'] = longs[v['raw']]
     return (res, mod), url
 
 if __name__ == '__main__':
