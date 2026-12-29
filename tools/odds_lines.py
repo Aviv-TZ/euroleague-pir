@@ -133,7 +133,8 @@ def upcoming_lines(only=None, pre=None):
     print('upcoming lines:', {k: len(v) for k, v in out.items() if k != 'updated_utc'}, '| fixtures answered', len(R), 'named', sum(1 for f in R if f.get('participant1Name') or f.get('fixtureId') in UP), flush=True)
 
 if '--props' in sys.argv:   # one-off check (3 requests): which market types bookmakers offer for EuroLeague games, player props included
-    fids = sys.argv[sys.argv.index('--props') + 1].split(',')
+    arg = sys.argv[sys.argv.index('--props') + 1].split(':')
+    fids = arg[0].split(','); who = [w.lower() for w in arg[1].split(',')] if len(arg) > 1 else []
     MK = call('markets', sportId=11) or []
     names = {str(m.get('marketId')): m for m in MK} if isinstance(MK, list) else {}
     print('basketball markets on OddsPapi:', len(names))
@@ -151,6 +152,9 @@ if '--props' in sys.argv:   # one-off check (3 requests): which market types boo
                 kinds[nm] = kinds.get(nm, 0) + 1
                 for oid, o in (m.get('outcomes') or {}).items():
                     for pk, pv in (o.get('players') or {}).items():
+                        if pk != '0' and who and isinstance(pv, dict) and any(w in str(pv.get('playerName', '')).lower() for w in who):
+                            on = next((u.get('outcomeName') for u in info.get('outcomes') or [] if str(u.get('outcomeId')) == str(oid)), oid)
+                            print(f'     LINE {bk} | {pv.get("playerName")} | {nm} | {info.get("handicap")} | {on} | {pv.get("price")}')
                         if pk != '0':
                             players.add(pk)
                             if len(ex) < 4: ex.append((nm, info.get('handicap'), {k: pv.get(k) for k in ('playerName', 'price', 'bookmakerOutcomeId') if isinstance(pv, dict) and k in pv}))
